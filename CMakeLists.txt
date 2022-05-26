@@ -344,6 +344,10 @@ if(BUILD_BLACKLIST)
     target_link_libraries(Blacklist SokuLib shlwapi ws2_32)
 endif()
 
+module(BurningCards)
+target_sources(BurningCards PRIVATE modules/BurningCards/main.cpp)
+target_link_libraries(BurningCards SokuLib shlwapi ws2_32 user32 "${CMAKE_SOURCE_DIR}/lib/d3d9.lib" "${CMAKE_SOURCE_DIR}/lib/d3dx9.lib")
+
 module(CharactersInForeground)
 target_sources(CharactersInForeground PRIVATE modules/CharactersInForeground/CharactersInForeground.cpp)
 
