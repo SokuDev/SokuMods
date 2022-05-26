@@ -590,6 +590,10 @@ if(BUILD_SOKU_STREAMING)
     install(DIRECTORY "modules/SokuStreaming/static" DESTINATION "SokuEngine/modules/SokuStreaming")
 endif()
 
+module(SuddenDeath)
+target_sources(SuddenDeath PRIVATE modules/SuddenDeath/main.cpp)
+target_link_libraries(SuddenDeath SokuLib shlwapi ws2_32 user32 "${CMAKE_SOURCE_DIR}/lib/d3d9.lib" "${CMAKE_SOURCE_DIR}/lib/d3dx9.lib")
+
 module(SWRSokuRoll Default)
 target_sources(SWRSokuRoll PRIVATE modules/SWRSokuRoll/SWRSokuRoll.cpp)
 file(READ "${CMAKE_SOURCE_DIR}/bin/SokuRoll.dll" SokuRollData HEX)
