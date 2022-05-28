@@ -458,6 +458,10 @@ target_link_libraries(ProfileConverter shlwapi)
 install(TARGETS ProfileConverter RUNTIME DESTINATION "SWRSToys/modules/InfiniteDecks")
 install(TARGETS ProfileConverter RUNTIME DESTINATION "SokuEngine/modules/InfiniteDecks")
 
+module(InfiniteSubsun)
+target_sources(InfiniteSubsun PRIVATE modules/InfiniteSubsun/main.cpp)
+target_link_libraries(InfiniteSubsun SokuLib shlwapi ws2_32 user32 "${CMAKE_SOURCE_DIR}/lib/d3d9.lib" "${CMAKE_SOURCE_DIR}/lib/d3dx9.lib")
+
 module(InGameHostlist Default)
 if ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "Clang" AND "${CMAKE_CXX_SIMULATE_ID}" STREQUAL "MSVC")
     target_compile_options(InGameHostlist PRIVATE /EHsc)
