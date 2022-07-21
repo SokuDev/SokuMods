@@ -354,6 +354,12 @@ function(module name)
     set(SOKUENGINE_MODULE_PATHS "${SOKUENGINE_MODULE_PATHS}${name} = ${Default}\r\n" PARENT_SCOPE)
 endfunction()
 
+module(AssistSoku)
+target_sources(AssistSoku PRIVATE modules/AssistSoku/main.cpp)
+target_link_libraries(AssistSoku SokuLib shlwapi ws2_32 user32 "${CMAKE_SOURCE_DIR}/lib/d3d9.lib" "${CMAKE_SOURCE_DIR}/lib/d3dx9.lib")
+install(DIRECTORY "modules/AssistSoku/assets" DESTINATION "SWRSToys/modules/AssistSoku")
+install(DIRECTORY "modules/AssistSoku/assets" DESTINATION "SokuEngine/modules/AssistSoku")
+
 module(Autopunch Default)
 target_sources(Autopunch PRIVATE modules/Autopunch/Autopunch.c)
 target_link_libraries(Autopunch CURL::libcurl shlwapi version user32 ws2_32)
