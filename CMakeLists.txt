@@ -438,6 +438,10 @@ module(FixMeiling236 Default)
 target_sources(FixMeiling236 PRIVATE
         modules/FixMeiling236/main.cpp)
 
+module(FramedataExporter)
+target_sources(FramedataExporter PRIVATE modules/FramedataExporter/main.cpp)
+target_link_libraries(FramedataExporter SokuLib shlwapi ws2_32 user32 "${CMAKE_SOURCE_DIR}/lib/d3d9.lib" "${CMAKE_SOURCE_DIR}/lib/d3dx9.lib")
+
 module(GetIP)
 target_sources(GetIP PRIVATE modules/GetIP/main.c)
 target_link_libraries(GetIP CURL::libcurl shlwapi user32 ws2_32)
