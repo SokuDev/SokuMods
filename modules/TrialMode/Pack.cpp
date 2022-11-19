@@ -117,11 +117,11 @@ static void generateErrorMsg(Pack &pack, bool swrNeeded, const std::vector<std::
 		msg = "SWR is missing";
 
 	pack.error.texture.createFromText(msg.c_str(), defaultFont10, {0x100, 30});
-	pack.error.setSize(pack.error.texture.getSize());
+	pack.error.setSize(pack.error.texture.getSize() + SokuLib::Vector2u{1, 1});
 	pack.error.rect = {
 		0, 0,
-		static_cast<int>(pack.error.texture.getSize().x),
-		static_cast<int>(pack.error.texture.getSize().y),
+		static_cast<int>(pack.error.texture.getSize().x + 1),
+		static_cast<int>(pack.error.texture.getSize().y + 1),
 	};
 	pack.error.tint = SokuLib::DrawUtils::DxSokuColor::Red;
 	pack.name.fillColors[SokuLib::DrawUtils::GradiantRect::RECT_BOTTOM_LEFT_CORNER]  = RED_COLOR;
@@ -138,7 +138,7 @@ static void makeAuthorStr(Pack &pack, const std::string &str)
 		static_cast<int>(size.x),
 		static_cast<int>(size.y),
 	};
-	pack.author.setSize((size - 1).to<unsigned>());
+	pack.author.setSize(size.to<unsigned>());
 }
 
 int Pack::getVersionFromStr(const std::string &str)
@@ -214,8 +214,10 @@ Pack::Pack(const std::string &path, const nlohmann::json &object)
 	}
 
 	this->path = path;
+	this->json = object;
 	this->scorePath = path + "/score.dat";
 	this->category = object.contains("category") && object["category"].is_string() ? object["category"] : "no category";
+	this->requirement =  object.contains("requirement") && object["requirement"].is_string() ? object["requirement"] : "";
 
 	this->nameStr = object.contains("name") && object["name"].is_string() ? object["name"].get<std::string>() : path;
 	this->name.texture.createFromText(
@@ -223,7 +225,7 @@ Pack::Pack(const std::string &path, const nlohmann::json &object)
 		defaultFont12, {0x100, 30}, &size
 	);
 	this->name.rect = {0, 0, size.x, size.y};
-	this->name.setSize((size - 1).to<unsigned>());
+	this->name.setSize(size.to<unsigned>());
 
 	if (object.contains("outro") && object["outro"].is_string()) {
 		std::string relative = object["outro"];
@@ -263,7 +265,10 @@ Pack::Pack(const std::string &path, const nlohmann::json &object)
 				);
 				goto invalidPreview;
 			}
-			this->preview.texture.loadFromFile((path + "/" + (this->previewPath = relative)).c_str());
+			if (path.substr(0, 7) == "http://")
+				loadFromLink(this->preview.texture, path + (this->previewPath = relative));
+			else
+				this->preview.texture.loadFromFile((path + "/" + (this->previewPath = relative)).c_str());
 			this->previewFSAsset = true;
 		} else
 			this->preview.texture.loadFromGame((this->previewPath = obj["path"]).c_str());
@@ -547,7 +552,10 @@ Icon::Icon(const std::string &path, const nlohmann::json &object)
 			return;
 		}
 		this->path = relative;
-		this->sprite.texture.loadFromFile((path + "/" + this->path).c_str());
+		if (path.substr(0, 7) == "http://")
+			loadFromLink(this->sprite.texture, (path + this->path));
+		else
+			this->sprite.texture.loadFromFile((path + "/" + this->path).c_str());
 		this->fsPath = true;
 	} else {
 		this->path = object["path"];
@@ -572,8 +580,8 @@ Icon::Icon(const std::string &path, const nlohmann::json &object)
 	this->rect.width = min(68 / this->scale, this->untransformedRect.x);
 	this->rect.height = min(28 / this->scale, this->untransformedRect.y);
 	this->sprite.setSize({
-		static_cast<unsigned int>(this->rect.width * this->scale),
-		static_cast<unsigned int>(this->rect.height * this->scale)
+		static_cast<unsigned int>(this->rect.width * this->scale + 1),
+		static_cast<unsigned int>(this->rect.height * this->scale + 1)
 	});
 	this->sprite.rect = this->rect;
 	this->sprite.fillColors[SokuLib::DrawUtils::GradiantRect::RECT_BOTTOM_LEFT_CORNER] = SokuLib::DrawUtils::DxSokuColor::White * 0.25;
@@ -650,6 +658,8 @@ void loadPacks()
 	std::sort(loadedPacks.begin(), loadedPacks.end(), [](std::shared_ptr<Pack> pack1, std::shared_ptr<Pack> pack2){
 		if (pack1->error.texture.hasTexture() != pack2->error.texture.hasTexture())
 			return pack2->error.texture.hasTexture();
+		if (pack1->nameStr != pack2->nameStr)
+			return pack1->nameStr < pack2->nameStr;
 		return pack1->category < pack2->category;
 	});
 	std::sort(uniqueCategories.begin(), uniqueCategories.end());

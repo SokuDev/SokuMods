@@ -3,9 +3,12 @@
 //
 
 #include <SokuLib.hpp>
+#include <memory>
 #include <sol/sol.hpp>
 #include <map>
+#include "Pack.hpp"
 #include "FakeChrMgr.hpp"
+#include "Menu.hpp"
 #include "LuaBattleAnimation.hpp"
 
 #ifndef _DEBUG
@@ -53,9 +56,11 @@ inline void addVector(sol::state &lua, const char *name) {
 	type[sol::meta_function::equal_to] = [](const SokuLib::Vector2<T> &a, const SokuLib::Vector2<T> &b){ return a == b; };
 }
 
+void loadPalette(const char *name);
+
 LuaBattleAnimation::LuaBattleAnimation(const char *packPath, const char *script)
 {
-	this->_lua.reset(new sol::state());
+	this->_lua = std::make_unique<sol::state>();
 	this->_lua->open_libraries(
 		sol::lib::base,
 		sol::lib::package,
@@ -86,6 +91,7 @@ LuaBattleAnimation::LuaBattleAnimation(const char *packPath, const char *script)
 		"draw", &SokuLib::DrawUtils::Sprite::draw,
 		"size", sol::property(&SokuLib::DrawUtils::Sprite::getSize, &SokuLib::DrawUtils::Sprite::setSize),
 		"position", sol::property(&SokuLib::DrawUtils::Sprite::getPosition, &SokuLib::DrawUtils::Sprite::setPosition),
+		"rotation", sol::property(&SokuLib::DrawUtils::Sprite::getRotation, &SokuLib::DrawUtils::Sprite::setRotation),
 		"setRect", &SokuLib::DrawUtils::Sprite::setRect,
 		"rawSetRect", &SokuLib::DrawUtils::Sprite::rawSetRect
 	);
@@ -100,7 +106,9 @@ LuaBattleAnimation::LuaBattleAnimation(const char *packPath, const char *script)
 		"releaseHandle", &SokuLib::DrawUtils::Texture::releaseHandle,
 		"loadFromFile", &SokuLib::DrawUtils::Texture::loadFromFile,
 		"loadFromGame", &SokuLib::DrawUtils::Texture::loadFromGame,
-		"loadFromResource", &SokuLib::DrawUtils::Texture::loadFromResource,
+		"loadFromResource", [](SokuLib::DrawUtils::Texture &texture, int res){
+			return texture.loadFromResource(myModule, MAKEINTRESOURCE(res));
+		},
 		"createFromText", &SokuLib::DrawUtils::Texture::createFromText
 	);
 
@@ -159,7 +167,8 @@ LuaBattleAnimation::LuaBattleAnimation(const char *packPath, const char *script)
 		"Camera",
 		"backgroundTranslate", &SokuLib::Camera::backgroundTranslate,
 		"translate", &SokuLib::Camera::translate,
-		"scale", &SokuLib::Camera::scale
+		"scale", &SokuLib::Camera::scale,
+		"update", &SokuLib::Camera::update
 	);
 	this->_lua->new_usertype<FakeBattleManager>(
 		"BattleManager",
@@ -202,8 +211,8 @@ LuaBattleAnimation::LuaBattleAnimation(const char *packPath, const char *script)
 		"character", &SokuLib::PlayerInfo::character,
 		"isRight", &SokuLib::PlayerInfo::isRight,
 		"palette", &SokuLib::PlayerInfo::palette,
-		"deck", &SokuLib::PlayerInfo::deck,
-		"effectiveDeck", &SokuLib::PlayerInfo::effectiveDeck//,
+		"deck", &SokuLib::PlayerInfo::deck//,
+		//"effectiveDeck", &SokuLib::PlayerInfo::effectiveDeck,
 		//"keyManager", &SokuLib::PlayerInfo::keyManager
 	);
 	pushFakeChrMgrLuaTable(*this->_lua, this->_created);
@@ -560,6 +569,20 @@ LuaBattleAnimation::LuaBattleAnimation(const char *packPath, const char *script)
 		{ "ACTION_SPELL_BREAKING_DRUG", SokuLib::ACTION_SPELL_BREAKING_DRUG },
 	};
 
+	(*this->_lua)["getLocal"] = []{
+		char local[LOCALE_NAME_MAX_LENGTH];
+		wchar_t localw[LOCALE_NAME_MAX_LENGTH];
+		int i = 0;
+		int t[WINVER];
+
+		GetUserDefaultLocaleName(localw, sizeof(localw));
+		for (i = 0; localw[i]; i++)
+			local[i] = localw[i];
+		local[i] = 0;
+		if (strchr(local, '-') != nullptr)
+			*strchr(local, '-') = 0;
+		return std::string(local);
+	};
 	(*this->_lua)["playBGM"] = sol::overload(
 		SokuLib::playBGM,
 		[](const std::string &path, double loopStart, double loopEnd){
@@ -571,6 +594,21 @@ LuaBattleAnimation::LuaBattleAnimation(const char *packPath, const char *script)
 		}
 	);
 	(*this->_lua)["playBgm"] = (*this->_lua)["playBGM"];
+	(*this->_lua)["loadPalette"] = loadPalette;
+	(*this->_lua)["getTrialScores"] = [](const std::string &name, const std::string &category){
+		std::vector<int> scores;
+		auto byName = packsByName.find(name);
+
+		if (byName == packsByName.end())
+			return scores;
+		for (auto &val : byName->second)
+			if (val->category == category) {
+				for (auto &trial : val->scenarios)
+					scores.push_back(trial->score);
+				break;
+			}
+		return scores;
+	};
 	(*this->_lua)["camera"] = std::ref(SokuLib::camera);
 	(*this->_lua)["packPath"] = packPath;
 	(*this->_lua)["playSFX"] = SokuLib::playSEWaveBuffer;
@@ -584,7 +622,8 @@ bool LuaBattleAnimation::update()
 {
 	if (this->_hasError)
 		return false;
-	(*this->_lua)["battleMgr"] = (FakeBattleManager *)&SokuLib::getBattleMgr();
+	if (SokuLib::sceneId == SokuLib::SCENE_BATTLE)
+		(*this->_lua)["battleMgr"] = (FakeBattleManager *)&SokuLib::getBattleMgr();
 	try {
 		auto fct = this->_lua->get<sol::protected_function>("update");
 		auto result = fct();
@@ -608,7 +647,8 @@ bool LuaBattleAnimation::update()
 
 void LuaBattleAnimation::render() const
 {
-	(*this->_lua)["battleMgr"] = (FakeBattleManager *)&SokuLib::getBattleMgr();
+	if (SokuLib::sceneId == SokuLib::SCENE_BATTLE)
+		(*this->_lua)["battleMgr"] = (FakeBattleManager *)&SokuLib::getBattleMgr();
 	try {
 		auto fct = this->_lua->get<sol::protected_function>("render");
 		auto result = fct();
@@ -628,7 +668,8 @@ void LuaBattleAnimation::render() const
 
 void LuaBattleAnimation::onKeyPressed()
 {
-	(*this->_lua)["battleMgr"] = (FakeBattleManager *)&SokuLib::getBattleMgr();
+	if (SokuLib::sceneId == SokuLib::SCENE_BATTLE)
+		(*this->_lua)["battleMgr"] = (FakeBattleManager *)&SokuLib::getBattleMgr();
 	try {
 		auto fct = this->_lua->get<sol::function>("onKeyPressed");
 		auto result = fct();

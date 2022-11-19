@@ -34,3 +34,6 @@
 [submodule "implot"]
 	path = implot
 	url = https://github.com/epezent/implot.git
+[submodule "libzip"]
+	path = libzip
+	url = https://github.com/nih-at/libzip

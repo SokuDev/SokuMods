@@ -1,5 +1,5 @@
 //
-// Created by Gegel85 on 31/10/2020
+// Created by PinkySmile on 31/10/2020
 //
 
 #include <fstream>
@@ -18,6 +18,9 @@
 #define puts(...)
 #define printf(...)
 #endif
+
+char serverHost[1024];
+unsigned short serverPort;
 
 static bool goToTitle = false;
 static int (SokuLib::Battle::* ogBattleOnProcess)();
@@ -151,6 +154,8 @@ void LoadSettings()
 	GetPrivateProfileString("TrialMode", "PackLocation", "packs", buffer, sizeof(buffer), profilePath);
 	strcat(packsLocation, buffer);
 	strcat(packsLocation, "\\*");
+	GetPrivateProfileString("TrialMode", "Server", "trialmode.pinkysmile.fr", serverHost, sizeof(serverHost), profilePath);
+	serverPort = GetPrivateProfileInt("TrialMode", "ServerPort", 80, profilePath);
 
 	loadSoku2Config();
 }

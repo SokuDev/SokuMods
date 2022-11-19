@@ -66,9 +66,25 @@ extern SokuLib::DrawUtils::Sprite tickSprite;
 extern std::map<unsigned int, std::string> chrs;
 extern std::vector<std::string> orderChrs;
 extern std::vector<std::unique_ptr<SokuLib::DrawUtils::Sprite>> charactersFaces;
+extern SokuLib::DrawUtils::Sprite arrowSprite;
 extern SokuLib::DrawUtils::Sprite editSeatEmpty;
 extern SokuLib::DrawUtils::Sprite upArrow;
 extern SokuLib::DrawUtils::Sprite downArrow;
+extern SokuLib::DrawUtils::Sprite lockedNoise;
+extern SokuLib::DrawUtils::Sprite CRTBands;
+extern SokuLib::DrawUtils::Sprite frame;
+extern SokuLib::DrawUtils::Sprite loadingGear;
+extern SokuLib::DrawUtils::Sprite previewContainer;
+extern SokuLib::DrawUtils::Sprite blackSilouettes;
+extern SokuLib::DrawUtils::Sprite lockedImg;
+extern SokuLib::DrawUtils::Sprite extraText;
+extern SokuLib::DrawUtils::Sprite packContainer;
+extern SokuLib::DrawUtils::Sprite lock;
+extern SokuLib::DrawUtils::Sprite extraImg;
+extern SokuLib::DrawUtils::Sprite missingIcon;
+extern SokuLib::DrawUtils::Sprite questionMarks;
+extern int currentPack;
+extern int currentEntry;
 extern bool hasEnglishPatch;
 
 void menuLoadAssets();
@@ -77,6 +93,8 @@ void menuOnRender(SokuLib::MenuResult *This);
 void menuUnloadAssets();
 std::vector<unsigned> getCurrentPackScores();
 void displaySokuCursor(SokuLib::Vector2i pos, SokuLib::Vector2u size);
+void updateNoiseTexture();
+void updateBandTexture();
 
 template<typename T, typename ...Args>
 T getField(nlohmann::json json, T defaultValue, bool (nlohmann::json::*checker)() const, std::string field, Args... fields)

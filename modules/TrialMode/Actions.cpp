@@ -242,7 +242,9 @@ const std::map<std::string, SokuLib::Action> actionsFromStr{
 	{ "8",          SokuLib::ACTION_NEUTRAL_JUMP },
 	{ "7",          SokuLib::ACTION_BACKWARD_JUMP },
 	{ "6",          SokuLib::ACTION_WALK_FORWARD },
+	{ "5",          SokuLib::ACTION_IDLE },
 	{ "4",          SokuLib::ACTION_WALK_BACKWARD },
+	{ "2",          SokuLib::ACTION_CROUCHED },
 
 	{ "drug",       SokuLib::ACTION_SPELL_BREAKING_DRUG },
 	{ "hackoruken", SokuLib::ACTION_FORWARD_DASH },
@@ -258,11 +260,9 @@ const std::map<std::string, SokuLib::Action> actionsFromStr{
 	{ "lhj7",    FAKE_ACTION_LILYPAD_BACKWARD_HIGHJUMP },
 	{ "l5a",     FAKE_ACTION_LILYPAD_A },
 	{ "l3a",     FAKE_ACTION_LILYPAD_3A },
-	{ "l2b",     FAKE_ACTION_LILYPAD_2B },
+	{ "l5b",     FAKE_ACTION_LILYPAD_5B },
 	{ "l6b",     FAKE_ACTION_LILYPAD_6B },
 	{ "l2c",     FAKE_ACTION_LILYPAD_2C },
-	{ "2",       FAKE_ACTION_LILYPAD_SPAWN },
-	{ "5",       FAKE_ACTION_LILYPAD_DESPAWN },
 	{ "ld22b",   FAKE_ACTION_LILYPAD_DEFAULT_22B },
 	{ "ld22c",   FAKE_ACTION_LILYPAD_DEFAULT_22C },
 	{ "ua122b",  FAKE_ACTION_UNDERGROUND_ALT1_22B },
@@ -549,7 +549,7 @@ const std::map<std::string, std::vector<SokuLib::KeyInput>> actionStrToInputs{
 	{ "lhj7",       {{-1, -1, 0, 0, 0, 1, 0, 0}} },
 	{ "l5a",        {{0, 0, 1, 0, 0, 0, 0, 0}} },
 	{ "l3a",        {{1, 1, 1, 0, 0, 0, 0, 0}} },
-	{ "l2b",        {{0, 1, 0, 1, 0, 0, 0, 0}} },
+	{ "l5b",        {{0, 1, 0, 1, 0, 0, 0, 0}} },
 	{ "l6b",        {{1, 0, 0, 1, 0, 0, 0, 0}} },
 	{ "l2c",        {{0, 1, 0, 0, 1, 0, 0, 0}} },
 	{ "ld22b",      {{0, 1, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0, 0}, {0, 1, 0, 1, 0, 0, 0, 0}} },
@@ -658,10 +658,6 @@ bool isStartOfMove(SokuLib::Action action, const SokuLib::CharacterManager &char
 	}
 
 	if (characterId == SokuLib::CHARACTER_SUWAKO) {
-		if (action == FAKE_ACTION_LILYPAD_SPAWN)
-			return character.objectBase.frameCount == 0 && character.objectBase.animationCounter == 3;
-		if (action == FAKE_ACTION_LILYPAD_DESPAWN)
-			return character.objectBase.frameCount == 0 && character.objectBase.animationCounter == 3;
 		if (action == FAKE_ACTION_UNDERGROUND_DEFAULT_623c || action == FAKE_ACTION_UNDERGROUND_DEFAULT_623b)
 			return character.objectBase.frameCount == 0 && character.objectBase.actionBlockId == 6;
 		if (action >= FAKE_ACTION_LILYPAD_NEUTRAL_HIGHJUMP && action <= FAKE_ACTION_LILYPAD_BACKWARD_HIGHJUMP)
@@ -754,15 +750,11 @@ SokuLib::Action addCustomActions(const SokuLib::CharacterManager &character, Sok
 		case SokuLib::ACTION_3A:
 			return FAKE_ACTION_LILYPAD_3A;
 		case SokuLib::ACTION_2B:
-			return FAKE_ACTION_LILYPAD_2B;
+			return FAKE_ACTION_LILYPAD_5B;
 		case SokuLib::ACTION_3B:
 			return FAKE_ACTION_LILYPAD_6B;
 		case SokuLib::ACTION_2C:
 			return FAKE_ACTION_LILYPAD_2C;
-		case SokuLib::ACTION_CROUCHING:
-			return FAKE_ACTION_LILYPAD_SPAWN;
-		case SokuLib::ACTION_STANDING_UP:
-			return FAKE_ACTION_LILYPAD_DESPAWN;
 		case SokuLib::ACTION_DEFAULT_SKILL4_AIR_B:
 			return FAKE_ACTION_LILYPAD_DEFAULT_22B;
 		case SokuLib::ACTION_DEFAULT_SKILL4_AIR_C:

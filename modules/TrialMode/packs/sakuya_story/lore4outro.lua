@@ -3,15 +3,22 @@
 --
 
 local dialogs = {
-	"lcDAs a rabbit, shouldn't running be<br>a more effective strategy?",
-	"rcAMy purpose is to protect the princess!",
-	"lHAThen you should get stronger.",
-	"rHDWhy did you attack me anyway?!",
-	"lSDIt seems that I got carried away...",
-	"lhDDid you go to our manor by any chance?",
-	"rhANo I did not!<br>I wouldn't leave here without good reasons.",
-	"lHAI see. You're a serious servant.",
-	"lcAWell then it seems it was not you.<br>But here is one other suspect I can think about..."
+    "lH So, moon rabbit, what are you all hiding?",
+    "rHAI'm no moon rabbit anymore!",
+    "rHEBut when I see their leaders<br>I don't think I'm an earth rabbit either...",
+    "rHANonetheless I won't say anything!",
+    "lcAQuite uptight aren't you?<br>How strange, a moon rabbit this loyal to Eientei.",
+    "rcHWell, this place is one that I can call home now.",
+    "rcWBut what about you who is human<br>yet still serves a vampire?",
+    "lSWI guess it must seem strange without context huh?<br>Fine, I won't ask further questions.<br>I shouldn't have doubted you it seems.",
+    "rShThank you.",
+    "lHhAs an apology let me give you this piece of advice.<br>>You should learn to let go.",
+	"lhhIf you call this place your home,<br>you shouldn't be too on edge, Yet to be earth rabbit.",
+    "rHEI appreciate your concern,<br>but I already have one superior that is far too relaxed.",
+    "lcEYou shouldn't say that, it's important<br>to appreciate your superiors for who they are.",
+    "lhEBesides, I wonder if Lady Patchouli has recovered?",
+    "rhS?",
+    "lWSWell I have to go, farewell future earth rabbit.",
 }
 
 local dialog  = StandDialog.new(dialogs)
@@ -81,6 +88,9 @@ function update()
 			battleMgr.rightCharacterManager.animationSubFrame = 0
 			battleMgr.rightCharacterManager.action = enums.actions.ACTION_KNOCKED_DOWN_STATIC
 			battleMgr.rightCharacterManager:initAnimation()
+
+			battleMgr.leftChr.direction = enums.directions.RIGHT;
+			battleMgr.rightChr.direction = enums.directions.LEFT;
 		end
 	elseif flashRect.fillColor.a ~= 0 then
 		color.a = color.a - 0x11;

@@ -26,7 +26,8 @@
         "Combo",
         "Story"
     ],
-    "name": "Babylone's Aurora",
+    "name": "Babylon's Aurora",
+    "requirement": "",
     "scenarios": [
         {
             "description": "",

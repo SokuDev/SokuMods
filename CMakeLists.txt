@@ -56,6 +56,12 @@ function(find_package)
         set(MBEDTLS_INCLUDE_DIRS "${CMAKE_SOURCE_DIR}/mbedtls/include" CACHE STRING "")
         set(MBEDTLS_LIBRARIES "mbedtls_shim" CACHE STRING "")
         mark_as_advanced(MBEDTLS_INCLUDE_DIRS MBEDTLS_LIBRARIES)
+    elseif(ARGV0 STREQUAL "ZLIB" AND TARGET zlib)
+        # workaround for libzip: use our local zlib
+        set(ZLIB_FOUND TRUE PARENT_SCOPE)
+        set(ZLIB_VERSION_STRING "1.2.11" PARENT_SCOPE)
+        set(ZLIB_INCLUDE_DIRS "${CMAKE_SOURCE_DIR}/zlib;${CMAKE_BINARY_DIR}/zlib" PARENT_SCOPE)
+        set(ZLIB_LIBRARIES zlib PARENT_SCOPE)
     else()
         _find_package(${ARGV})
     endif()
@@ -274,6 +280,30 @@ add_library(zlib
         zlib/uncompr.c
         zlib/zutil.c)
 target_include_directories(zlib PUBLIC ${CMAKE_CURRENT_BINARY_DIR}/zlib/ zlib/)
+
+# libzip
+
+add_library(ZLIB::ZLIB ALIAS zlib)
+set(BUILD_TOOLS OFF)
+set(BUILD_REGRESS OFF)
+set(BUILD_EXAMPLES OFF)
+set(BUILD_DOC OFF)
+set(LIBZIP_DO_INSTALL OFF)
+set(ENABLE_COMMONCRYPTO OFF)
+set(ENABLE_GNUTLS OFF)
+set(ENABLE_MBEDTLS OFF)
+set(ENABLE_OPENSSL OFF)
+set(ENABLE_WINDOWS_CRYPTO OFF)
+set(ENABLE_BZIP2 OFF)
+set(ENABLE_LZMA OFF)
+set(ENABLE_ZSTD OFF)
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+add_subdirectory(libzip EXCLUDE_FROM_ALL)
+unset(CMAKE_POLICY_VERSION_MINIMUM)
+if ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "Clang" AND "${CMAKE_CXX_SIMULATE_ID}" STREQUAL "MSVC")
+    # recent clang versions turn incompatible pointer types into errors, which libzip's win32 backend has
+    target_compile_options(zip PRIVATE -Wno-error=incompatible-pointer-types)
+endif ()
 
 # modules
 
@@ -663,7 +693,6 @@ module(TrialMode)
 target_sources(TrialMode PRIVATE
         modules/TrialMode/TrialMode.rc
         modules/TrialMode/main.cpp
-        modules/TrialMode/gif_load.h
         modules/TrialMode/Menu.cpp
         modules/TrialMode/Pack.cpp
         modules/TrialMode/Trial/Trial.cpp
@@ -681,14 +710,18 @@ target_sources(TrialMode PRIVATE
         modules/TrialMode/PackOutro.cpp
         modules/TrialMode/InputBox.cpp
         modules/TrialMode/Explorer.cpp
-)
+        modules/TrialMode/ExplorerMenu.cpp
+        modules/TrialMode/Socket.cpp
+        modules/TrialMode/Crc32.cpp)
 target_compile_options(TrialMode PRIVATE /bigobj)
+target_compile_definitions(TrialMode PRIVATE WINVER=0x0601 _WIN32_WINNT=0x0601)
 target_link_libraries(TrialMode
         SokuLib
         shlwapi
         ws2_32
         user32
         lua
+        zip
         "${CMAKE_SOURCE_DIR}/lib/d3d9.lib"
         "${CMAKE_SOURCE_DIR}/lib/d3dx9.lib"
 )

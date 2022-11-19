@@ -7,6 +7,9 @@
 #include <fstream>
 #include "gif_load.h"
 #include "Images.hpp"
+#include "Socket.hpp"
+#include "Exceptions.hpp"
+#include "version.h"
 
 #ifndef _DEBUG
 #define puts(...)
@@ -14,9 +17,76 @@
 #define fprintf(...)
 #endif
 
+void unchunkBody(Socket::HttpResponse &res)
+{
+	std::string body;
+
+	body.reserve(res.body.size());
+	while (true) {
+		auto pos = res.body.find_first_of("\r\n");
+
+		if (pos == std::string::npos)
+			return;
+
+		try {
+			auto chunkSize = std::stoul(res.body.substr(0, pos), nullptr, 16);
+
+			if (!chunkSize)
+				break;
+			res.body = res.body.substr(pos + 2);
+			body += res.body.substr(0, chunkSize);
+			res.body = res.body.substr(chunkSize + 2);
+		} catch (std::exception &e) {
+			MessageBox(SokuLib::window, res.body.substr(0, 1000).c_str(), e.what(), MB_ICONERROR);
+		}
+	}
+	res.body = body;
+}
+
+Socket::HttpResponse makeRequest(const std::string &link)
+{
+	Socket socket;
+	std::string url = link.substr(7);
+	auto pos = url.find_first_of('/');
+	std::string host = pos == std::string::npos ? url : url.substr(0, pos);
+	unsigned short port = 80;
+	auto colon = host.find(':');
+	auto path = url.substr(host.size());
+
+	printf("%s -> ", link.c_str());
+	if (colon != std::string::npos) {
+		port = std::stoul(host.substr(colon + 1));
+		host = host.substr(0, colon);
+	}
+
+	Socket::HttpRequest request;
+
+	request.httpVer = "HTTP/1.1";
+	request.method = "GET";
+	request.host = host;
+	request.portno = port;
+	request.header["Accept"] = "image/png";
+	request.header["User-Agent"] = "TrialMode " VERSION_STR;
+	request.path = pos == std::string::npos ? "/" : path;
+	try {
+		auto res = socket.makeHttpRequest(request);
+
+		printf("%i (%s)\n", res.returnCode, res.codeName.c_str());
+		if (res.header["Transfer-Encoding"] == "chunked")
+			unchunkBody(res);
+		return res;
+	} catch (HTTPErrorException &e) {
+		printf("%i (%s)\n", e.getResponse().returnCode, e.getResponse().codeName.c_str());
+		throw;
+	}
+}
+
 SimpleImage::SimpleImage(const std::string &path, const SokuLib::Vector2i &pos)
 {
-	this->texture.loadFromFile(path.c_str());
+	if (path.substr(0, 7) == "http://")
+		loadFromLink(this->texture, path);
+	else
+		this->texture.loadFromFile(path.c_str());
 	this->rect = {
 		0, 0,
 		static_cast<int>(this->texture.getSize().x),
@@ -27,7 +97,8 @@ SimpleImage::SimpleImage(const std::string &path, const SokuLib::Vector2i &pos)
 }
 
 void SimpleImage::update()
-{}
+{
+}
 
 void SimpleImage::render() const
 {
@@ -36,11 +107,63 @@ void SimpleImage::render() const
 }
 
 void SimpleImage::reset()
-{}
+{
+}
 
 bool SimpleImage::isValid() const
 {
 	return this->texture.hasTexture();
+}
+
+void SimpleImage::setPosition(SokuLib::Vector2i pos)
+{
+	SokuLib::DrawUtils::Sprite::setPosition(pos);
+}
+
+void loadFromLink(SokuLib::DrawUtils::Texture &texture, const std::string &link)
+{
+	HRESULT result;
+	int handle;
+	D3DXIMAGE_INFO info;
+	Socket::HttpResponse res;
+
+	try {
+		res = makeRequest(link);
+	} catch (std::exception &e) {
+		puts(e.what());
+	}
+	printf("Loading texture %s\n", link.c_str());
+	if (FAILED(result = D3DXGetImageInfoFromFileInMemory(res.body.c_str(), res.body.size(), &info))) {
+		fprintf(stderr, "D3DXGetImageInfoFromFileInMemory(%p, %u, %p) failed with code %li.\n", res.body.c_str(), res.body.size(), &info, result);
+		return;
+	}
+
+	LPDIRECT3DTEXTURE9 *pphandle = SokuLib::textureMgr.allocate(&handle);
+
+	*pphandle = nullptr;
+	if (FAILED(result = D3DXCreateTextureFromFileInMemoryEx(
+		SokuLib::pd3dDev,
+		res.body.c_str(),
+		res.body.size(),
+		info.Width,
+		info.Height,
+		info.MipLevels,
+		D3DUSAGE_RENDERTARGET,
+		info.Format,
+		D3DPOOL_DEFAULT,
+		D3DX_DEFAULT,
+		D3DX_DEFAULT,
+		0,
+		&info,
+		nullptr,
+		pphandle
+	))) {
+		fprintf(stderr, "D3DXCreateTextureFromFileInMemoryEx(%p, %p, %u, %p) failed with code %li.\n", SokuLib::pd3dDev, res.body.c_str(), res.body.size(), pphandle, result);
+		SokuLib::textureMgr.deallocate(handle);
+		return;
+	}
+	printf("Texture handle: %x, Size: %ux%u\n", handle, info.Width, info.Height);
+	texture.setHandle(handle, {info.Width, info.Height});
 }
 
 static void callback(void *data, struct GIF_WHDR *chunk)
@@ -50,50 +173,92 @@ static void callback(void *data, struct GIF_WHDR *chunk)
 	This->processChunk(chunk);
 }
 
-AnimatedImage::AnimatedImage(const std::string &path, const SokuLib::Vector2i &pos, bool antiAliasing)
+static DWORD __stdcall loader(void *data)
 {
-	std::ifstream stream{path, std::ifstream::binary};
-	int id;
-	HRESULT ret;
+	auto This = (AnimatedImage *)data;
 
-	WIN32_FILE_ATTRIBUTE_DATA fad;
-
-	if (!GetFileAttributesEx(path.c_str(), GetFileExInfoStandard, &fad)) {
-		fprintf(stderr, "GetFileAttributesEx(%s) failed with code %lX\n", path.c_str(), GetLastError());
-		return;
+	This->dmutex.lock();
+	printf("Loading GIF file %s\n", This->path.c_str());
+	if (GIF_Load((void *)This->buf, This->fad.nFileSizeLow, callback, nullptr, This, 0) < 0) {
+		fprintf(stderr, "Could not load GIF %s\n", This->path.c_str());
+		delete[] This->buf;
+		This->buf = nullptr;
+		This->dmutex.unlock();
+		return 0;
 	}
+	This->dmutex.unlock();
+	This->_loading = false;
 
-	if (fad.nFileSizeHigh) {
-		fprintf(stderr, "%s is too big\n", path.c_str());
-		return;
+	printf("GIF %dx%d\n", This->_size.x, This->_size.y);
+	This->thread = INVALID_HANDLE_VALUE;
+	return 0;
+}
+
+AnimatedImage::AnimatedImage(const std::string &p, const SokuLib::Vector2i &pos, bool antiAliasing)
+{
+	puts("AnimatedImage() <-");
+	this->path = p;
+
+	if (this->path.substr(0, 7) == "http://") {
+		auto res = makeRequest(this->path);
+
+		this->fad.nFileSizeLow = res.body.size();
+		this->buf = new unsigned char[this->fad.nFileSizeLow];
+		memcpy(this->buf, res.body.c_str(), this->fad.nFileSizeLow);
+	} else {
+		std::ifstream stream{this->path, std::ifstream::binary};
+
+		if (!GetFileAttributesEx(path.c_str(), GetFileExInfoStandard, &this->fad)) {
+			fprintf(stderr, "GetFileAttributesEx(%s) failed with code %lX\n", this->path.c_str(), GetLastError());
+			return;
+		}
+
+		if (this->fad.nFileSizeHigh) {
+			fprintf(stderr, "%s is too big\n", this->path.c_str());
+			return;
+		}
+
+		if (!stream) {
+			fprintf(stderr, "Could not open %s\n", this->path.c_str());
+			return;
+		}
+		this->buf = new unsigned char[this->fad.nFileSizeLow];
+
+		printf("Reading file %s\n", this->path.c_str());
+		stream.read(reinterpret_cast<char *>(this->buf), this->fad.nFileSizeLow);
 	}
+	this->_sprite.setPosition(pos);
+	this->_loading = true;
+	this->thread = CreateThread(nullptr, 0, reinterpret_cast<LPTHREAD_START_ROUTINE>(loader), this, 0, nullptr);
+	puts("AnimatedImage() ->");
+}
 
-	this->_pos = pos;
-	if (!stream) {
-		fprintf(stderr, "Could not open %s\n", path.c_str());
-		return;
-	}
-
-	auto buf = new unsigned char[fad.nFileSizeLow];
-
-	printf("Reading file %s\n", path.c_str());
-	stream.read(reinterpret_cast<char *>(buf), fad.nFileSizeLow);
-
-	this->_pphandle = SokuLib::textureMgr.allocate(&id);
-
-	printf("Loading GIF file %s\n", path.c_str());
-	if (GIF_Load((void *)buf, fad.nFileSizeLow, callback, nullptr, this, 0) < 0) {
-		fprintf(stderr, "Could not load GIF %s\n", path.c_str());
-		delete[] buf;
-		return;
-	}
-
-	printf("GIF %dx%d\n", this->_size.x, this->_size.y);
-
-	delete[] buf;
+AnimatedImage::~AnimatedImage()
+{
+	puts("~AnimatedImage() <-");
+	this->_needExit = true;
+	this->destroymutex.lock();
 	delete[] this->_frame;
 	delete[] this->_lastFrame;
+	this->destroymutex.unlock();
+	this->dmutex.lock();
+	delete[] this->buf;
+	this->dmutex.unlock();
+	puts("~AnimatedImage() ->");
+}
 
+void AnimatedImage::_init()
+{
+	HRESULT ret;
+	int id;
+	auto ddst = (uint32_t)(this->_size.x * this->_size.y);
+
+	this->_frame = new(std::nothrow) SokuLib::DrawUtils::DxSokuColor[ddst];
+	this->_lastFrame = new(std::nothrow) SokuLib::DrawUtils::DxSokuColor[ddst];
+	if (!this->_frame || !this->_lastFrame)
+		fprintf(stderr, "Memory allocation error\n");
+
+	this->_pphandle = SokuLib::textureMgr.allocate(&id);
 	if (FAILED(ret = D3DXCreateTexture(SokuLib::pd3dDev, 200, 150, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, this->_pphandle))) {
 		SokuLib::textureMgr.deallocate(id);
 		fprintf(stderr, "D3DXCreateTexture(SokuLib::pd3dDev, 200, 150, D3DX_DEFAULT, D3DUSAGE_RENDERTARGET, D3DFMT_A8B8G8R8, D3DPOOL_DEFAULT, %p) failed with code %i\n", this->_pphandle, ret);
@@ -104,8 +269,7 @@ AnimatedImage::AnimatedImage(const std::string &path, const SokuLib::Vector2i &p
 		0, 0,
 		static_cast<int>(this->_sprite.texture.getSize().x),
 		static_cast<int>(this->_sprite.texture.getSize().y),
-		};
-	this->_sprite.setPosition(this->_pos);
+	};
 	this->_sprite.setSize({200, 150});
 	this->_updateTexture();
 }
@@ -113,14 +277,19 @@ AnimatedImage::AnimatedImage(const std::string &path, const SokuLib::Vector2i &p
 void AnimatedImage::update()
 {
 	this->_internalCtr += 1000 / 60.f;
+	this->mutex.lock();
 	if (this->_frames.empty())
-		return;
+		return this->mutex.unlock();
 	while (this->_internalCtr >= this->_frames[this->_currentFrame]->delay) {
-		this->_internalCtr -= this->_frames[this->_currentFrame]->delay;
-		this->_currentFrame++;
-		this->_currentFrame %= this->_frames.size();
-		this->_updateTexture();
+		if (!this->_loading || this->_currentFrame < this->_frames.size()) {
+			this->_internalCtr -= this->_frames[this->_currentFrame]->delay;
+			this->_currentFrame++;
+			this->_currentFrame %= this->_frames.size();
+			this->_updateTexture();
+		} else
+			this->_internalCtr = this->_frames[this->_currentFrame]->delay;
 	}
+	this->mutex.unlock();
 }
 
 void AnimatedImage::render() const
@@ -136,19 +305,18 @@ void AnimatedImage::reset()
 
 void AnimatedImage::processChunk(struct GIF_WHDR *chunk)
 {
+	this->dmutex.unlock();
 	this->_size.x = chunk->xdim;
 	this->_size.y = chunk->ydim;
+	if (this->_needExit)
+		ExitThread(0);
 
+	this->destroymutex.lock();
 	uint32_t x, y, yoff, iter, ifin, dsrc, ddst;
 	SokuLib::DrawUtils::DxSokuColor *pict, *prev;
 
-	if (!chunk->ifrm) {
-		ddst = (uint32_t)(chunk->xdim * chunk->ydim);
-		this->_frame = new(std::nothrow) SokuLib::DrawUtils::DxSokuColor[ddst];
-		this->_lastFrame = new(std::nothrow) SokuLib::DrawUtils::DxSokuColor[ddst];
-		if (!this->_frame || !this->_lastFrame)
-			fprintf(stderr, "Memory allocation error\n");
-	}
+	if (!chunk->ifrm)
+		this->_init();
 	if (!this->_frame || !this->_lastFrame)
 		return;
 	/** [TODO:] the frame is assumed to be inside global bounds,
@@ -200,7 +368,16 @@ void AnimatedImage::processChunk(struct GIF_WHDR *chunk)
 				pict[chunk->xdim * y + x + ddst].b = color.B;
 				pict[chunk->xdim * y + x + ddst].a = 0xFF;
 			}
+	this->mutex.lock();
 	this->_frames.emplace_back(frameObj);
+	this->mutex.unlock();
+	this->dmutex.lock();
+	if (this->_needExit) {
+		this->destroymutex.unlock();
+		this->dmutex.unlock();
+		ExitThread(0);
+	}
+	this->destroymutex.unlock();
 }
 
 void AnimatedImage::_updateTexture()
@@ -241,4 +418,9 @@ void AnimatedImage::_processFrame(AnimatedImage::Frame *frameObj)
 bool AnimatedImage::isValid() const
 {
 	return this->_sprite.texture.hasTexture();
+}
+
+void AnimatedImage::setPosition(SokuLib::Vector2i pos)
+{
+	this->_sprite.setPosition(pos);
 }
