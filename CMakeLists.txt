@@ -647,6 +647,10 @@ add_dependencies(th123e th123e_zip)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/th123e.zip DESTINATION "SWRSToys/modules/th123e")
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/th123e.zip DESTINATION "SokuEngine/modules/th123e")
 
+module(TimerSoku)
+target_sources(TimerSoku PRIVATE modules/TimerSoku/main.cpp)
+target_link_libraries(TimerSoku SokuLib shlwapi ws2_32 user32 "${CMAKE_SOURCE_DIR}/lib/d3d9.lib" "${CMAKE_SOURCE_DIR}/lib/d3dx9.lib")
+
 module(TrialMode)
 target_sources(TrialMode PRIVATE
         modules/TrialMode/TrialMode.rc
