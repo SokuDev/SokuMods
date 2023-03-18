@@ -2,6 +2,7 @@
 #include <map>
 #include <vector>
 #include <cassert>
+#include <intrin.h>
 #include <iostream>
 #include <fstream>
 #include <nlohmann/json.hpp>
@@ -115,7 +116,6 @@ static unsigned upSelectedDeck = 0;
 static unsigned downSelectedDeck = 0;
 static unsigned editSelectedDeck = 0;
 static unsigned editSelectedProfile = 0;
-static unsigned pickedRandomCounter = 0;
 static std::string lastLoadedProfile;
 static std::string leftLoadedProfile;
 static std::string rightLoadedProfile;
@@ -387,30 +387,18 @@ void generateFakeDecks()
 		generateFakeDeck(SokuLib::rightChar, lastRight, downSelectedDeck, loadedDecks[SokuLib::mainMode != SokuLib::BATTLE_MODE_VSSERVER][SokuLib::rightChar], fakeRightDeck);
 }
 
-void fillSokuDeck(SokuLib::Dequeue<unsigned short> &sokuDeck, const std::array<unsigned short, 20> &deck)
+void fillSokuDeck(SokuLib::Deque<unsigned short> &sokuDeck, const std::array<unsigned short, 20> &deck)
 {
-	if (!sokuDeck.data) {
-		sokuDeck.data = SokuLib::New<unsigned short *>(8);
-		memset(sokuDeck.data, 0, 8 * sizeof(*sokuDeck.data));
-		sokuDeck.chunkSize = 8;
-		*sokuDeck.data = SokuLib::New<unsigned short>(8);
-		sokuDeck.size = 8;
-	}
-	while (sokuDeck.size < 20) {
-		sokuDeck.data[(sokuDeck.size - 1) / 8 + 1] = SokuLib::New<unsigned short>(8);
-		sokuDeck.size += 8;
-	}
-	assert(sokuDeck.size >= 16);
+	sokuDeck.clear();
 	for (int i = 0; i < 20; i++)
-		sokuDeck[i] = deck[i];
-	sokuDeck.size = 20;
+		sokuDeck.push_back(deck[i]);
 }
 
-void fillSokuDeck(SokuLib::Dequeue<unsigned short> &sokuDeck, const std::unique_ptr<std::array<unsigned short, 20>> &deck)
+void fillSokuDeck(SokuLib::Deque<unsigned short> &sokuDeck, const std::unique_ptr<std::array<unsigned short, 20>> &deck)
 {
 	if (deck)
 		return fillSokuDeck(sokuDeck, *deck);
-	sokuDeck.size = 0;
+	sokuDeck.clear();
 }
 
 static bool saveProfile(const std::string &path, const std::map<unsigned char, std::vector<Deck>> &profile)
@@ -459,9 +447,10 @@ static bool saveProfile(const std::string &path, const std::map<unsigned char, s
 int __stdcall mySendTo(SOCKET s, char *buf, int len, int flags, sockaddr *to, int tolen)
 {
 	auto packet = reinterpret_cast<SokuLib::Packet *>(buf);
+	static bool a = false;
 
-	if (SokuLib::sceneId != SokuLib::SCENE_SELECTCL && SokuLib::sceneId != SokuLib::SCENE_SELECTSV && SokuLib::sceneId != SokuLib::SCENE_SELECT)
-		return realSendTo(s, buf, len, flags, to, tolen);
+	//if (SokuLib::sceneId != SokuLib::SCENE_SELECTCL && SokuLib::sceneId != SokuLib::SCENE_SELECTSV && SokuLib::sceneId != SokuLib::SCENE_SELECT)
+	//	return realSendTo(s, buf, len, flags, to, tolen);
 	if (packet->type == SokuLib::CLIENT_GAME || packet->type == SokuLib::HOST_GAME) {
 		bool needDelete = false;
 
@@ -471,36 +460,35 @@ int __stdcall mySendTo(SOCKET s, char *buf, int len, int flags, sockaddr *to, in
 			auto &fake = (SokuLib::mainMode == SokuLib::BATTLE_MODE_VSCLIENT ? fakeLeftDeck : fakeRightDeck);
 			auto &replace = (SokuLib::mainMode == SokuLib::BATTLE_MODE_VSCLIENT ? packet->game.event.match.host : packet->game.event.match.client());
 
-			replace.deckId = 0;
 			if (fake)
 				memcpy(replace.cards, fake->data(), fake->size() * sizeof(*fake->data()));
 			else //We just send an invalid deck over if we want no decks
 				memset(replace.cards, 0, 40);
 		}
+		if (!packet->game.event.input.inputs[0].charSelect.Z)
+			a = false;
 		if (packet->game.event.type == SokuLib::GAME_INPUT && packet->game.event.input.sceneId == SokuLib::SCENEID_CHARACTER_SELECT) {
 			auto &scene = SokuLib::currentScene->to<SokuLib::Select>();
 
-			if (scene.leftSelectionStage  != 1 && SokuLib::mainMode == SokuLib::BATTLE_MODE_VSCLIENT)
-				return sendto(s, buf, len, flags, to, tolen);
-			if (scene.rightSelectionStage != 1 && SokuLib::mainMode == SokuLib::BATTLE_MODE_VSSERVER)
-				return sendto(s, buf, len, flags, to, tolen);
+			if (scene.leftSelectionStage  != 1 && SokuLib::mainMode == SokuLib::BATTLE_MODE_VSCLIENT) {
+				a = true;
+				return realSendTo(s, buf, len, flags, to, tolen);
+			}
+			if (scene.rightSelectionStage != 1 && SokuLib::mainMode == SokuLib::BATTLE_MODE_VSSERVER) {
+				a = true;
+				return realSendTo(s, buf, len, flags, to, tolen);
+			}
 
 			char *buffer = new char[len];
 
 			memcpy(buffer, buf, len);
 			packet = reinterpret_cast<SokuLib::Packet *>(buffer);
-			//Me changing deck ? I would never do that !
-
+			packet->game.event.input.inputs[0].charSelect.A |= packet->game.event.input.inputs[0].charSelect.Z && !a;
+			packet->game.event.input.inputs[0].charSelect.Z = false;
 			packet->game.event.input.inputs[0].charSelect.left = false;
-			if (pickedRandomCounter == 0)
-				packet->game.event.input.inputs[0].charSelect.right = false;
-			else {
-				packet->game.event.input.inputs[0].charSelect.right = pickedRandomCounter < 10;
-				packet->game.event.input.inputs[0].charSelect.Z = false;
-				pickedRandomCounter--;
-			}
+			packet->game.event.input.inputs[0].charSelect.right = false;
 
-			int bytes = sendto(s, buffer, len, flags, to, tolen);
+			int bytes = realSendTo(s, buffer, len, flags, to, tolen);
 
 			delete[] buffer;
 			return bytes;
@@ -582,7 +570,7 @@ bool allDecksDefault(unsigned short (*decks)[4][20], unsigned i)
 	return true;
 }
 
-static void convertProfile(const char *jsonPath)
+static bool convertProfile(const char *jsonPath)
 {
 	char path[MAX_PATH];
 	unsigned char length;
@@ -600,14 +588,14 @@ static void convertProfile(const char *jsonPath)
 	profile = fopen(path, "r");
 	if (!profile) {
 		printf("Can't open %s for reading %s\n", path, strerror(errno));
-		return;
+		return false;
 	}
 
 	json = fopen(jsonPath, "w");
 	if (!json) {
 		fclose(profile);
 		printf("Can't open %s for writing %s\n", jsonPath, strerror(errno));
-		return;
+		return false;
 	}
 
 	fseek(profile, 106, SEEK_SET);
@@ -669,6 +657,7 @@ static void convertProfile(const char *jsonPath)
 	fclose(json);
 	free(decks);
 	decks = nullptr;
+	return true;
 }
 
 static bool loadProfileFile(const std::string &path, std::ifstream &stream, std::map<unsigned char, std::vector<Deck>> &map, int index, bool hasBackup = false)
@@ -679,9 +668,11 @@ static bool loadProfileFile(const std::string &path, std::ifstream &stream, std:
 			throw std::exception();
 		if (errno == ENOENT) {
 			puts("Let's fix that");
-			convertProfile(path.c_str());
-			stream.open(path);
-			return loadProfileFile(path, stream, map, index);
+			if (convertProfile(path.c_str())) {
+				stream.open(path);
+				if (stream)
+					return loadProfileFile(path, stream, map, index);
+			}
 		}
 		for (auto &elem : names)
 			map[elem.first].clear();
@@ -760,7 +751,8 @@ static int weirdRand(int key, int delay)
 	return it->second.second;
 }
 
-static void initFont() {
+static void initFont()
+{
 	SokuLib::FontDescription desc;
 
 	desc.r1 = 255;
@@ -841,8 +833,8 @@ static void onDeckSaved()
 
 	for (auto &card : *menu->editedDeck)
 		card.second = 0;
-	for (int i = 0; i < 5; i++)
-		menu->editedDeck->operator[](i) = 4;
+	for (int i = 0; i < 20; i++)
+		menu->editedDeck->operator[](i) = 1;
 }
 
 void renderDeck(SokuLib::Character chr, unsigned select, const std::vector<Deck> &decks, SokuLib::Vector2i pos, const char *overridingName = nullptr)
@@ -1034,6 +1026,16 @@ void saveDeckToProfile(SokuLib::Dequeue<unsigned short> &array, const std::uniqu
 
 static int selectProcessCommon(int v)
 {
+	if (!SokuLib::menuManager.empty() && *SokuLib::getMenuObj<int>() == 0x859820) {
+		auto obj = SokuLib::getMenuObj<int>();
+		auto selected = obj[0x1A];
+
+		if (selected >= 2 && selected <= 3)
+			editSelectedProfile = selected - 2;
+		else
+			editSelectedProfile = 2;
+	}
+
 	static int left = 0;
 	static int right = 0;
 	auto &scene = SokuLib::currentScene->to<SokuLib::Select>();
@@ -1079,18 +1081,16 @@ static int selectProcessCommon(int v)
 		}
 	}
 
-	if (scene.leftRandomDeck && SokuLib::mainMode != SokuLib::BATTLE_MODE_VSSERVER) {
-		if (SokuLib::mainMode != SokuLib::BATTLE_MODE_VSCLIENT)
-			scene.leftRandomDeck = false;
-		if (SokuLib::leftChar != SokuLib::CHARACTER_RANDOM)
-			upSelectedDeck = loadedDecks[0][SokuLib::leftChar].size() + 3;
-	}
-	if (scene.rightRandomDeck && SokuLib::mainMode != SokuLib::BATTLE_MODE_VSCLIENT) {
-		if (SokuLib::mainMode != SokuLib::BATTLE_MODE_VSSERVER)
-			scene.rightRandomDeck = false;
-		if (SokuLib::rightChar != SokuLib::CHARACTER_RANDOM)
-			downSelectedDeck = loadedDecks[SokuLib::mainMode != SokuLib::BATTLE_MODE_VSSERVER][SokuLib::rightChar].size() + 3;
-	}
+	//if (scene.leftRandomDeck && SokuLib::mainMode != SokuLib::BATTLE_MODE_VSSERVER) {
+	//	scene.leftRandomDeck = false;
+	//	if (SokuLib::leftChar != SokuLib::CHARACTER_RANDOM)
+	//		upSelectedDeck = loadedDecks[0][SokuLib::leftChar].size() + 3;
+	//}
+	//if (scene.rightRandomDeck && SokuLib::mainMode != SokuLib::BATTLE_MODE_VSCLIENT) {
+	//	scene.rightRandomDeck = false;
+	//	if (SokuLib::rightChar != SokuLib::CHARACTER_RANDOM)
+	//		downSelectedDeck = loadedDecks[SokuLib::mainMode != SokuLib::BATTLE_MODE_VSSERVER][SokuLib::rightChar].size() + 3;
+	//}
 	if (scene.leftSelectionStage != 3 || scene.rightSelectionStage != 3 || counter < 30) {
 		if (lastLeft != SokuLib::leftChar)
 			upSelectedDeck = 0;
@@ -1110,8 +1110,6 @@ static int selectProcessCommon(int v)
 			scene.leftRandomDeck = false;
 		}
 		printf("Picked %srandom deck\n", pickedRandom ? "" : "not ");
-		if (pickedRandom)
-			pickedRandomCounter = 15;
 		generateFakeDecks();
 		if (SokuLib::mainMode != SokuLib::BATTLE_MODE_VSSERVER)
 			fillSokuDeck(SokuLib::leftPlayerInfo.effectiveDeck, fakeLeftDeck);
@@ -1131,15 +1129,6 @@ int __fastcall CSelectSV_OnProcess(SokuLib::SelectServer *This) {
 }
 
 int __fastcall CSelect_OnProcess(SokuLib::Select *This) {
-	if (SokuLib::menuManager.isInMenu && *SokuLib::getMenuObj<int>() == 0x859820) {
-		auto obj = SokuLib::getMenuObj<int>();
-		auto selected = obj[0x1A];
-
-		if (selected >= 2 && selected <= 3)
-			editSelectedProfile = selected - 2;
-		else
-			editSelectedProfile = 2;
-	}
 	return selectProcessCommon((This->*s_originalSelectOnProcess)());
 }
 
@@ -1148,9 +1137,6 @@ static void handleInput(const SokuLib::KeyInput &inputs, int index)
 	bool isRight = index == 1;
 	auto &selectedDeck = (isRight ? downSelectedDeck : upSelectedDeck);
 	auto &decks = loadedDecks[index][isRight ? SokuLib::rightChar : SokuLib::leftChar];
-
-	if (pickedRandomCounter != 0 && (SokuLib::mainMode == SokuLib::BATTLE_MODE_VSSERVER || SokuLib::mainMode == SokuLib::BATTLE_MODE_VSCLIENT))
-		return;
 
 	if (inputs.horizontalAxis < 0) {
 		if (selectedDeck == 0)
@@ -1657,13 +1643,8 @@ static void onProfileChanged()
 	char *arg;
 
 	__asm mov This, esi;
-	__asm mov arg, esp;
-
-#ifdef _DEBUG_BUILD
-	arg = *(char **)(arg + 0x28);
-#else
-	arg = *(char **)(arg + 0x24);
-#endif
+	// skip the return address and the 6 registers pushed by the trampoline
+	arg = *(char **)((char *)_AddressOfReturnAddress() + 0x1C);
 	arg += 0x1C;
 	handleProfileChange(This, reinterpret_cast<SokuLib::String *>(arg));
 }
@@ -1865,7 +1846,7 @@ int __fastcall CProfileDeckEdit_OnRender(SokuLib::ProfileDeckEdit *This)
 
 int __fastcall CTitle_OnProcess(SokuLib::Title *This)
 {
-	if (!SokuLib::menuManager.isInMenu || *SokuLib::getMenuObj<int>() != SokuLib::ADDR_VTBL_DECK_CONSTRUCTION_CHR_SELECT_MENU)
+	if (SokuLib::menuManager.empty() || *SokuLib::getMenuObj<int>() != SokuLib::ADDR_VTBL_DECK_CONSTRUCTION_CHR_SELECT_MENU)
 		editSelectedProfile = 2;
 	return (This->*s_originalTitleOnProcess)();
 }
