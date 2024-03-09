@@ -36,18 +36,6 @@ if(MSVC)
     endif()
 endif()
 
-add_library(swrstoys MODULE
-        swrstoys/d3d9.def
-        swrstoys/d3d9_dummy.cpp
-        swrstoys/dummy.cpp
-        swrstoys/SWRSToys.cpp)
-target_compile_definitions(swrstoys PRIVATE _CRT_SECURE_NO_WARNINGS)
-target_include_directories(swrstoys PRIVATE include)
-target_link_libraries(swrstoys shlwapi user32 advapi32 shell32)
-set_target_properties(swrstoys PROPERTIES
-        OUTPUT_NAME d3d9)
-install(TARGETS swrstoys LIBRARY DESTINATION "SWRSToys/")
-install(TARGETS swrstoys LIBRARY DESTINATION "SokuEngine/")
 
 # mbedTLS
 
@@ -223,6 +211,39 @@ target_include_directories(png PUBLIC png/)
 
 # SokuLib
 add_subdirectory(SokuLib)
+
+foreach(loader SokuModLoader SokuModLoader_notex)
+    add_library(${loader} MODULE
+            modloader/d3d9.def
+            modloader/d3d9_dummy.cpp
+            modloader/dummy.cpp
+            modloader/SWRSToys.cpp
+            modloader/swrstoys.rc
+            modloader/ModConfigMenu.cpp
+            modloader/Module.cpp
+            modloader/InputBox.cpp)
+    target_compile_definitions(${loader} PRIVATE _CRT_SECURE_NO_WARNINGS)
+    target_include_directories(${loader} PRIVATE include)
+    target_link_libraries(${loader} shlwapi user32 advapi32 dbghelp shell32 SokuLib MemoryModule "${CMAKE_SOURCE_DIR}/lib/d3dx9.lib")
+endforeach()
+set_target_properties(SokuModLoader PROPERTIES OUTPUT_NAME d3d9)
+target_compile_definitions(SokuModLoader_notex PRIVATE _NOTEX)
+set_target_properties(SokuModLoader_notex PROPERTIES OUTPUT_NAME d3d9_notex)
+install(TARGETS SokuModLoader LIBRARY DESTINATION "SWRSToys/")
+install(TARGETS SokuModLoader LIBRARY DESTINATION "SokuEngine/")
+
+add_library(swrstoys MODULE
+        swrstoys/d3d9.def
+        swrstoys/d3d9_dummy.cpp
+        swrstoys/dummy.cpp
+        swrstoys/SWRSToys.cpp)
+target_compile_definitions(swrstoys PRIVATE _CRT_SECURE_NO_WARNINGS)
+target_include_directories(swrstoys PRIVATE include)
+target_link_libraries(swrstoys shlwapi user32 advapi32 shell32)
+set_target_properties(swrstoys PROPERTIES
+        OUTPUT_NAME d3d9
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/swrstoys"
+        PDB_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/swrstoys")
 
 # SokuEngineLib
 
