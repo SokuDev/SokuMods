@@ -40,7 +40,10 @@ install(TARGETS swrstoys LIBRARY DESTINATION "SokuEngine/")
 set(ENABLE_PROGRAMS OFF)
 set(INSTALL_MBEDTLS_HEADERS OFF)
 set(MBEDTLS_FATAL_WARNINGS OFF)
+# mbedtls 2.x declares compatibility with CMake versions that recent CMake versions no longer support
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 add_subdirectory(mbedtls EXCLUDE_FROM_ALL)
+unset(CMAKE_POLICY_VERSION_MINIMUM)
 
 add_library(mbedtls_shim INTERFACE)
 target_link_libraries(mbedtls_shim INTERFACE mbedtls mbedx509 mbedcrypto)
