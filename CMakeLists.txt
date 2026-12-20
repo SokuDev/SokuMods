@@ -22,6 +22,20 @@ SET(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} /Brepro")
 SET(CMAKE_MODULE_LINKER_FLAGS "${CMAKE_MODULE_LINKER_FLAGS} /Brepro")
 SET(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} /Brepro")
 
+option(SOKUMODS_PDB_ABSOLUTE_PATH "Reference PDB files by their absolute path in the build directory, rather than by their file name" OFF)
+if(MSVC)
+    add_compile_options("$<$<AND:$<NOT:$<CONFIG:Debug>>,$<COMPILE_LANGUAGE:C,CXX>>:/Z7>")
+    # /DEBUG disables /OPT:REF and /OPT:ICF by default; keep them so that binaries stay the same size
+    add_link_options(
+            "$<$<NOT:$<CONFIG:Debug>>:/DEBUG>"
+            "$<$<NOT:$<CONFIG:Debug>>:/OPT:REF>"
+            "$<$<NOT:$<CONFIG:Debug>>:/OPT:ICF>")
+    if(NOT SOKUMODS_PDB_ABSOLUTE_PATH)
+        # keep the build directory out of the binaries, debuggers then look for the PDB next to the DLL
+        add_link_options("$<$<NOT:$<CONFIG:Debug>>:/PDBALTPATH:%_PDB%>")
+    endif()
+endif()
+
 add_library(swrstoys MODULE
         swrstoys/d3d9.def
         swrstoys/d3d9_dummy.cpp
@@ -374,7 +388,8 @@ target_sources(DiscordIntegrationLoader PRIVATE
         modules/DiscordIntegration/Loader.c)
 target_link_libraries(DiscordIntegrationLoader shlwapi user32 advapi32)
 set_target_properties(DiscordIntegrationLoader PROPERTIES
-        OUTPUT_NAME "DiscordIntegration")
+        OUTPUT_NAME "DiscordIntegration"
+        PDB_NAME "DiscordIntegrationLoader")
 install(TARGETS DiscordIntegrationLoader LIBRARY DESTINATION "SWRSToys/modules/DiscordIntegration/")
 install(TARGETS DiscordIntegrationLoader LIBRARY DESTINATION "SokuEngine/modules/DiscordIntegration/")
 endif ()
