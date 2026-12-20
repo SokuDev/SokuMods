@@ -154,7 +154,6 @@ NAKED DRAW_UNDER_HUD_EX() {
 static constexpr uintptr_t draw_ret = draw.ret;
 NAKED DRAW() {
 	__asm {
-		MOV esiValue, ESI
 		MOV ECX, DWORD PTR DS : [0x8985E0]
 		CALL(GAME_DrawBG)
 
@@ -162,6 +161,21 @@ NAKED DRAW() {
 		PUSH -2
 		CALL(GAME_DrawSpelcardBG)
 
+		// only the versus HUD can be split around the characters; other HUDs (e.g. story mode) are drawn normally
+		MOV ECX, DWORD PTR DS : [0x8985E8]
+		MOV EAX, DWORD PTR DS : [ECX]
+		MOV EDX, GAME_DrawUpperHud
+		CMP DWORD PTR DS : [EAX + 0x14], EDX
+		JE versus_hud
+		MOV ECX, ESI
+		CALL(GAME_DrawCharactersAndEfects)
+		MOV ECX, DWORD PTR DS : [0x8985E8]
+		MOV EAX, DWORD PTR DS : [ECX]
+		CALL DWORD PTR DS : [EAX + 0x14]
+		JUMP([draw_ret])
+
+	versus_hud:
+		MOV esiValue, ESI
 		MOV ECX, DWORD PTR DS : [0x8985E8]
 		MOV EAX, DWORD PTR DS : [ECX]
 		MOV EDX, DWORD PTR DS : [EAX + 0x14]
