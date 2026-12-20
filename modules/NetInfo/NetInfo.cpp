@@ -5,6 +5,7 @@
 #include <Windows.h>
 #include <WinSock2.h>
 #include <stdio.h>
+#include <process.h>
 
 #include <SokuLib.hpp>
 #include <implot.h>

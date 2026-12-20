@@ -5,7 +5,7 @@
 
 template<uintptr_t from, void (*to)(), size_t len = 5> struct jmp_t {
 	static constexpr uintptr_t addr = from;
-	static constexpr LPVOID func = to;
+	static inline const LPVOID func = reinterpret_cast<LPVOID>(to);
 	static constexpr size_t length = len;
 	static constexpr uintptr_t ret = from + len;
 };
