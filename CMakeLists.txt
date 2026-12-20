@@ -209,6 +209,10 @@ target_include_directories(png PUBLIC png/)
 
 # SokuLib
 add_subdirectory(SokuLib)
+if ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "Clang" AND "${CMAKE_CXX_SIMULATE_ID}" STREQUAL "MSVC")
+    # this SokuLib version uses std::size_t without including <cstddef>, which MSVC tolerates
+    target_compile_options(SokuLib PUBLIC /FIcstddef)
+endif ()
 
 # SokuEngineLib
 
