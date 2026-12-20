@@ -13,11 +13,12 @@ The code in this repository comes from various contributors:
 - *[DPhoenix](https://github.com/enebe-nb)* made [shady-loader](https://github.com/enebe-nb/shady-packer), UPnPNat, PaletteTrueColors
 - *FireSeal* made SokuRoll
 - *[fishshapedfish](https://github.com/fishshapedfish)* made DPadFix, ReplayReSync
-- *[PinkySmile](https://github.com/Gegel85)* made DiscordIntegraton, SokuStreaming, InfiniteDecks, TrialMode, AdvancedPraticeMode, HostInBackground
+- *[PinkySmile](https://github.com/Gegel85)* made SokuModLoader, DiscordIntegraton, SokuStreaming, InfiniteDecks, TrialMode, AdvancedPraticeMode, HostInBackground, AssistSoku, DesyncDetector, BorderShock, BurningCards, CardChaos, DamagingCards, FuckedWeather, InfiniteSubsun, InfiniteWeather, ShuffledWeather, SuddenDeath, TimerSoku, FramedataExporter
+- *[Hagb](https://github.com/Hagb)* made fixes and improvements to SokuModLoader and ReplayInputView+
 - *Ichirin* made CharactersInForeground, NetGameScore, PracticeEx, SokuEngine, SWRSokuRoll, EasyDecks, *AltFullscreen*
 - *[RhythmLunatic](https://github.com/RhythmLunatic)* made *WindowedFullscreen*
 - *Shinki* and *[PC_volt](https://github.com/PCvolt)* made ReplayInputView+
-- *[PC_volt](https://github.com/PCvolt)* made LabTool
+- *[PC_volt](https://github.com/PCvolt)* made LabTool, PunishDisplay
 - *[S-len](https://github.com/S-len)* made [SkipIntro](https://github.com/S-len/Soku-SkipIntro) and InGameHostlist
 - *Fear Nagae*, *[PC_volt](https://github.com/PCvolt)*, *[PinkySmile](https://github.com/Gegel85)*, *[S-len](https://github.com/S-len)* made FixMeiling236
 - *[PinkySmile](https://github.com/Gegel85)* made ReDelay, based on an original version by *Nepoke*
