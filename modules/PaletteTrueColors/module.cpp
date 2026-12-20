@@ -78,44 +78,44 @@ static void __declspec(naked) copyImageToBuffer_normal() {
 	// ecx = line length;
 	// esi = output buffer
 	__asm {
-		mov edx, ds:[0x896b88];	// get palette bitPerPixel
-		cmp edx, 0x10;			// if not 16bit
-		jg lbl_32bits			// goto replacement code
+		mov edx, ds:[0x896b88];			// get palette bitPerPixel
+		cmp edx, 0x10;					// if not 16bit
+		jg lbl_32bits					// goto replacement code
 		shr ecx, 1;
-		cmp [eax+0x0c], ebx;	// copied replaced hook
-		jmp jmp_41b1e9;			// go back to original code
+		cmp [eax+0x0c], ebx;			// copied replaced hook
+		jmp jmp_41b1e9;					// go back to original code
 
 	lbl_32bits:
-		mov edi, esi;			// edi = output buffer
-		mov esi, [eax+0x1c];	// esi = index data
-		cmp [eax+0x0c], ebx;	// if height <= zero
-		jle jmp_41b320;			// goto original failure code
-		mov edx, [eax+0x08];	// edx = width
-		mov [esp+0x24], ecx		// esp+24 = line length
-		mov ebp, [eax+0x18];	// ebp = palete data
+		mov edi, esi;					// edi = output buffer
+		mov esi, [eax+0x1c];			// esi = index data
+		cmp [eax+0x0c], ebx;			// if height <= zero
+		jle jmp_41b320;					// goto original failure code
+		mov edx, [eax+0x08];			// edx = width
+		mov [esp+0x24], ecx				// esp+24 = line length
+		mov ebp, [eax+0x18];			// ebp = palete data
 
 	lbl_loop_lines:
-		xor ecx, ecx;			// ecx = i = 0;
-		test edx, edx;			// if width <= zero
-		jle lbl_loop_end;		// got loop_end
+		xor ecx, ecx;					// ecx = i = 0;
+		test edx, edx;					// if width <= zero
+		jle lbl_loop_end;				// got loop_end
 
 	lbl_loop_pixels:
-		movzx dl, [ecx+esi];	// dl = index value (with zeros)
-		mov edx, [ebp+edx*4];	// edx = color value
-		mov [edi+ecx*4], edx;	// buffer[ecx] = color
-		mov edx, [eax+0x08];	// edx = width
-		add ecx, 1;				// ++ecx
+		movzx edx, byte ptr [ecx+esi];	// edx = index value (with zeros)
+		mov edx, [ebp+edx*4];			// edx = color value
+		mov [edi+ecx*4], edx;			// buffer[ecx] = color
+		mov edx, [eax+0x08];			// edx = width
+		add ecx, 1;						// ++ecx
 		cmp ecx, edx;
-		jl lbl_loop_pixels;		// while ecx < width
+		jl lbl_loop_pixels;				// while ecx < width
 
-		add edi, [esp+0x24];	// edi += line length
-		add esi, [eax+0x10];	// esi += padded width
-		add ebx, 1;				// ++ebx
+		add edi, [esp+0x24];			// edi += line length
+		add esi, [eax+0x10];			// esi += padded width
+		add ebx, 1;						// ++ebx
 		cmp ebx, [eax+0x0c];
-		jl lbl_loop_lines;		// while ebx < height
+		jl lbl_loop_lines;				// while ebx < height
 
 	lbl_loop_end:
-		jmp jmp_41b239;			// goto original code end
+		jmp jmp_41b239;					// goto original code end
 
 	// direct jumps
 	jmp_41b1e9:
