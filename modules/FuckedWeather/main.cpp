@@ -42,9 +42,8 @@ void __declspec(naked) sunnyRemiliaHook()
 		MOV EAX, [float15]
 		MOV [ESI + 0x568], EAX
 
-		FLD [float125]
 		FLD dword ptr [ESI + 0x564]
-		FMUL st(1), st(0)
+		FMUL [float125]
 		FSTP dword ptr [ESI + 0x564]
 	normal:
 		CMP word ptr [ESI + 0x196], 0x0
