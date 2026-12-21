@@ -85,8 +85,7 @@ for f in dl/*.msi; do
 done
 rm sdk/SourceDir
 
-ln -s "$PWD/sdk/VC/Tools/MSVC/14.16.27023" msvc
-ln -s "$PWD/sdk/Program Files/Windows Kits/10" winsdk
+ln -s "$PWD/sdk/Program Files/Windows Kits" "sdk/Windows Kits"
 
 
 # rm -fr dl/
