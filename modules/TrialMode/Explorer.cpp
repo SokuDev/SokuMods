@@ -14,10 +14,12 @@
 const void *_loadPaletteAddr = (void*)0x00419f90;
 
 void loadPalette(const char *name) {
+	auto palette = &SokuLib::Palette::currentPalette;
+
 	printf("Loading palette %s\n", name);
 	__asm {
 		push edi
-		mov edi, ds:[SokuLib::Palette::currentPalette]
+		mov edi, palette
 		push name
 		call _loadPaletteAddr
 		pop edi
