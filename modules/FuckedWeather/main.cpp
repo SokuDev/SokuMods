@@ -763,7 +763,8 @@ void __declspec(naked) twilightWeatherSwitchHook()
 		PUSH EBX
 		PUSH ECX
 		PUSH EDX
-		PUSH retAddr
+		LEA EAX, retAddr
+		PUSH EAX
 		CALL applyPatch
 		POP EDX
 		POP EDX
