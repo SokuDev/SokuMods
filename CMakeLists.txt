@@ -721,8 +721,7 @@ target_sources(TrialMode PRIVATE
         modules/TrialMode/InputBox.cpp
         modules/TrialMode/Explorer.cpp
         modules/TrialMode/ExplorerMenu.cpp
-        modules/TrialMode/Socket.cpp
-        modules/TrialMode/Crc32.cpp)
+        modules/TrialMode/Socket.cpp)
 target_compile_options(TrialMode PRIVATE /bigobj)
 target_link_libraries(TrialMode
         SokuLib

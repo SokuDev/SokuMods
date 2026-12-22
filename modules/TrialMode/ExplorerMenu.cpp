@@ -7,7 +7,6 @@
 #include "Socket.hpp"
 #include "version.h"
 #include "Exceptions.hpp"
-#include "Crc32.h"
 #include <zip.h>
 #include <fstream>
 #include <filesystem>
@@ -913,11 +912,21 @@ void ExplorerMenu::_downloadPack(const std::string &link)
 		if (!(statObj.valid & ZIP_STAT_NAME))
 			continue;
 		if (statObj.valid & ZIP_STAT_CRC) {
-			zip_file_t *file = zip_fopen_index(za, i, ZIP_FL_COMPRESSED);
+			zip_file_t *file = zip_fopen_index(za, i, 0);
 			zip_int64_t bytes;
 			char buffer[4096];
-			uint32_t crc = 0;
 
+			if (!file) {
+				MessageBox(
+					SokuLib::window,
+					("Pack download " + link + " failed: Error when opening zip file " + statObj.name + ": " + zip_strerror(za)).c_str(),
+					"Trial pack loading error",
+					MB_ICONERROR
+				);
+				zip_close(za);
+				zip_error_fini(&error);
+				return;
+			}
 			do {
 				bytes = zip_fread(file, buffer, sizeof(buffer));
 				if (bytes == 0)
@@ -934,22 +943,8 @@ void ExplorerMenu::_downloadPack(const std::string &link)
 					zip_error_fini(&error);
 					return;
 				}
-				crc = crc32_fast(buffer, bytes, crc);
 			} while (true);
 			zip_fclose(file);
-			if (statObj.crc != crc) {
-				printf("CRC mismatch for file %s: Expected %X but got %X", statObj.name, statObj.crc, crc);
-				//MessageBox(
-				//	SokuLib::window,
-				//	("Pack download " + link + " failed: Error when reading zip file " + statObj.name + ": CRC mismatch (Computed CRC: " + std::to_string(crc) + " vs ZIP CRC " + std::to_string(statObj.crc) + ")").c_str(),
-				//	"Trial pack loading error",
-				//	MB_ICONERROR
-				//);
-				//zip_close(za);
-				//zip_source_free(src);
-				//zip_error_fini(&error);
-				//return;
-			}
 		} else
 			printf("Warning: File %s doesn't contain a CRC\n", statObj.name);
 		if (
