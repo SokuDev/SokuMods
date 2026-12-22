@@ -1,5 +1,4 @@
 #include "THMemPatcher.hpp"
-#include <asm.h>
 #include <map>
 #include <set>
 
@@ -52,7 +51,7 @@ NAKED DRAW_UPPER_HUD() {
 	__asm
 	{
 		pop draw_upper_hud_ex_ret
-		JUMP([draw_upper_hud_ret])
+		jmp [draw_upper_hud_ret]
 	}
 }
 
@@ -101,7 +100,7 @@ NAKED DRAW_UPPER_HUD_EX() {
 
 		push 1
 		mov ecx, 0x896B4C
-		CALL(GAME_SetBlendMode)
+		call GAME_SetBlendMode
 
 		// draw upper hud end
 		FLD DWORD PTR SS : [ESP + 0x10]
@@ -121,7 +120,7 @@ NAKED DRAW_UPPER_HUD_EX() {
 		MOV ECX, EDI
 		CALL EAX
 
-		JUMP([draw_upper_hud_ex_ret])
+		JMP [draw_upper_hud_ex_ret]
 	}
 }
 
@@ -132,7 +131,7 @@ NAKED DRAW_UNDER_HUD() {
 
 		push 1
 		mov ecx, 0x896B4C
-		CALL(GAME_SetBlendMode)
+		call GAME_SetBlendMode
 
 		// actual code
 		FLD DWORD PTR SS : [ESP + 0x0C]
@@ -140,14 +139,14 @@ NAKED DRAW_UNDER_HUD() {
 		MOV EAX, DWORD PTR DS : [EDX + 0x1C]
 		SUB ESP, 0x8
 
-		JUMP([draw_under_hud_ret])
+		JMP [draw_under_hud_ret]
 	}
 }
 
 NAKED DRAW_UNDER_HUD_EX() {
 	__asm
 	{
-		JUMP([draw_under_hud_ex_ret])
+		JMP [draw_under_hud_ex_ret]
 	}
 }
 
@@ -155,11 +154,11 @@ static constexpr uintptr_t draw_ret = draw.ret;
 NAKED DRAW() {
 	__asm {
 		MOV ECX, DWORD PTR DS : [0x8985E0]
-		CALL(GAME_DrawBG)
+		CALL GAME_DrawBG
 
 		MOV ECX, DWORD PTR DS : [0x8985DC]
 		PUSH -2
-		CALL(GAME_DrawSpelcardBG)
+		CALL GAME_DrawSpelcardBG
 
 		// only the versus HUD can be split around the characters; other HUDs (e.g. story mode) are drawn normally
 		MOV ECX, DWORD PTR DS : [0x8985E8]
@@ -168,11 +167,11 @@ NAKED DRAW() {
 		CMP DWORD PTR DS : [EAX + 0x14], EDX
 		JE versus_hud
 		MOV ECX, ESI
-		CALL(GAME_DrawCharactersAndEfects)
+		CALL GAME_DrawCharactersAndEfects
 		MOV ECX, DWORD PTR DS : [0x8985E8]
 		MOV EAX, DWORD PTR DS : [ECX]
 		CALL DWORD PTR DS : [EAX + 0x14]
-		JUMP([draw_ret])
+		JMP [draw_ret]
 
 	versus_hud:
 		MOV esiValue, ESI
@@ -185,20 +184,20 @@ NAKED DRAW() {
 		PUSH ESI
 		PUSH EDI
 
-		CALL(GAME_DrawUpperHud)
+		CALL GAME_DrawUpperHud
 
 		MOV ecxValue, ECX
 		MOV ECX, esiValue
-		CALL(GAME_DrawCharactersAndEfects)
+		CALL GAME_DrawCharactersAndEfects
 		MOV ECX, ecxValue
 
-		CALL(GAME_DrawUnderHud)
+		CALL GAME_DrawUnderHud
 
 		POP EDI
 		POP ESI
 		POP EBX
 		ADD ESP, 0x14
-		JUMP([draw_ret])
+		JMP [draw_ret]
 	}
 }
 
@@ -284,7 +283,7 @@ NAKED GET_CARD_FX_LIST() {
 			/**/
 		add EBP, 1
 		add EDI, 4
-		JUMP([get_card_fx_list_ret])
+		jmp [get_card_fx_list_ret]
 	}
 }
 
@@ -300,7 +299,7 @@ NAKED CLEAR_CARD_FX_LIST() {
 		popad
 			/**/
 		skip :
-		JUMP([clear_card_fx_list_ret])
+		jmp [clear_card_fx_list_ret]
 	}
 }
 
@@ -334,7 +333,7 @@ NAKED DRAW_CARD_FX() {
 		popad
 			/**/
 
-		JUMP([draw_card_fx_ret])
+		jmp [draw_card_fx_ret]
 	}
 }
 

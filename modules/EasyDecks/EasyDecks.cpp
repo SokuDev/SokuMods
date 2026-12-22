@@ -1,6 +1,5 @@
 #include <Windows.h>
 #include "THMemPatcher2.hpp"
-#include <asm.h>
 
 /*	VERSION 1.1.0
 #########################################################
@@ -60,20 +59,20 @@ void enable_keys_in_character_select() {
 NAKED CREATE_PROFILE_MENU() {
 	__asm {
 		PUSH 0x28
-		CALL(GAME_PLAY_SE_WAVE_BUFFER)
+		CALL GAME_PLAY_SE_WAVE_BUFFER
 		PUSH 0x1C4
-		CALL(GAME_NEW)
+		CALL GAME_NEW
 		ADD ESP, 0x8
 		CMP EAX, EDI
 		JE loc1
 		MOV ECX, EAX
-		CALL(GAME_CREATE_PROFILE_MENU)
+		CALL GAME_CREATE_PROFILE_MENU
 		JMP loc2
 	loc1 :
 		XOR EAX, EAX
 	loc2 :
 		PUSH EAX
-		CALL(GAME_ADD_MENU)
+		CALL GAME_ADD_MENU
 		ADD ESP, 4
 		RETN
 	}
@@ -127,7 +126,7 @@ NAKED PROFILE_MENU() {
 		RETN
 		
 	default_action:
-		JUMP([profile_menu_ret])
+		JMP [profile_menu_ret]
 	}
 }
 
