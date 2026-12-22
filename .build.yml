@@ -15,7 +15,8 @@ secrets:
   - 63d7a0ac-2635-4d42-9709-efcd2cf74858
 tasks:
   - check: |
-      [ "$GITHUB_REF" = "refs/heads/master" ] || complete-build
+      cd SokuMods
+      [ "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/master | cut -f1)" ] || complete-build
   - setup: |
       cd SokuMods
       sh setup.sh
