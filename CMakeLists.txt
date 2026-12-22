@@ -724,7 +724,6 @@ target_sources(TrialMode PRIVATE
         modules/TrialMode/Socket.cpp
         modules/TrialMode/Crc32.cpp)
 target_compile_options(TrialMode PRIVATE /bigobj)
-target_compile_definitions(TrialMode PRIVATE WINVER=0x0601 _WIN32_WINNT=0x0601)
 target_link_libraries(TrialMode
         SokuLib
         shlwapi

@@ -571,16 +571,9 @@ LuaBattleAnimation::LuaBattleAnimation(const char *packPath, const char *script)
 
 	(*this->_lua)["getLocal"] = []{
 		char local[LOCALE_NAME_MAX_LENGTH];
-		wchar_t localw[LOCALE_NAME_MAX_LENGTH];
-		int i = 0;
-		int t[WINVER];
 
-		GetUserDefaultLocaleName(localw, sizeof(localw));
-		for (i = 0; localw[i]; i++)
-			local[i] = localw[i];
-		local[i] = 0;
-		if (strchr(local, '-') != nullptr)
-			*strchr(local, '-') = 0;
+		if (!GetLocaleInfoA(LOCALE_USER_DEFAULT, LOCALE_SISO639LANGNAME, local, sizeof(local)))
+			*local = 0;
 		return std::string(local);
 	};
 	(*this->_lua)["playBGM"] = sol::overload(
