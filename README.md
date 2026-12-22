@@ -38,7 +38,7 @@ For now **it is recommended you use the SWRSToys pack**.
 ### SokuEngine
 
 - Download and install the [Visual C++ 2019 x86 redistribuable](https://aka.ms/vs/16/release/vc_redist.x86.exe)
-- Download the **[latest SokuEngine release](https://delthas.fr/sokuengine.zip)** and extract it to your game folder.
+- Download the **[latest SokuEngine release](http://soku.fr.nf/sokuengine.zip)** and extract it to your game folder.
 - Run the game as usual.
 - To enable and disable mods, enter the *ModConfig* menu at the bottom of the main menu screen.
 - To change the configuration of modules you enabled, modify their `.ini` configuration files (in the `modules/` folder) while the game is turned off, then restart the game.
@@ -47,7 +47,7 @@ For now **it is recommended you use the SWRSToys pack**.
 
 ### SWRSToys (recommended)
 
-- Download the **[latest SWRSToys release](https://delthas.fr/swrstoys.zip)** and extract it to your game folder.
+- Download the **[latest SWRSToys release](http://soku.fr.nf/swrstoys.zip)** and extract it to your game folder.
 - Open SWRSToys.ini in Notepad and enable some modules by deleting their `;`, then save the file.
 - Modify the `.ini` configuration files of modules you enabled (in the `modules/` folder) while the game is turned off.
 - Run the game as usual.
