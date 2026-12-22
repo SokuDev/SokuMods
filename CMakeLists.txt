@@ -520,6 +520,7 @@ add_executable(
         modules/InfiniteDecks/ProfileConverter.c
 )
 target_link_libraries(ProfileConverter shlwapi)
+target_link_options(ProfileConverter PRIVATE /SUBSYSTEM:CONSOLE,5.01)
 install(TARGETS ProfileConverter RUNTIME DESTINATION "SWRSToys/modules/InfiniteDecks")
 install(TARGETS ProfileConverter RUNTIME DESTINATION "SokuEngine/modules/InfiniteDecks")
 
@@ -594,6 +595,7 @@ add_executable(
 )
 set_target_properties(PaletteConverter PROPERTIES
         OUTPUT_NAME convpal)
+target_link_options(PaletteConverter PRIVATE /SUBSYSTEM:CONSOLE,5.01)
 install(TARGETS PaletteConverter RUNTIME DESTINATION "SWRSToys/modules/PaletteTrueColors")
 install(TARGETS PaletteConverter RUNTIME DESTINATION "SokuEngine/modules/PaletteTrueColors")
 
