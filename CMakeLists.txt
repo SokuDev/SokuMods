@@ -59,12 +59,6 @@ function(find_package)
         set(MBEDTLS_INCLUDE_DIRS "${CMAKE_SOURCE_DIR}/mbedtls/include" CACHE STRING "")
         set(MBEDTLS_LIBRARIES "mbedtls_shim" CACHE STRING "")
         mark_as_advanced(MBEDTLS_INCLUDE_DIRS MBEDTLS_LIBRARIES)
-    elseif(ARGV0 STREQUAL "ZLIB" AND TARGET zlib)
-        # workaround for libzip: use our local zlib
-        set(ZLIB_FOUND TRUE PARENT_SCOPE)
-        set(ZLIB_VERSION_STRING "1.2.11" PARENT_SCOPE)
-        set(ZLIB_INCLUDE_DIRS "${CMAKE_SOURCE_DIR}/zlib;${CMAKE_BINARY_DIR}/zlib" PARENT_SCOPE)
-        set(ZLIB_LIBRARIES zlib PARENT_SCOPE)
     else()
         _find_package(${ARGV})
     endif()
@@ -264,8 +258,6 @@ set_target_properties(SokuEngineLib PROPERTIES
 
 # zlib
 
-configure_file(zlib/zconf.h.cmakein
-        ${CMAKE_CURRENT_BINARY_DIR}/zlib/zconf.h @ONLY)
 add_library(zlib
         zlib/adler32.c
         zlib/compress.c
@@ -282,11 +274,13 @@ add_library(zlib
         zlib/trees.c
         zlib/uncompr.c
         zlib/zutil.c)
-target_include_directories(zlib PUBLIC ${CMAKE_CURRENT_BINARY_DIR}/zlib/ zlib/)
+target_include_directories(zlib PUBLIC zlib/)
 
 # libzip
 
 add_library(ZLIB::ZLIB ALIAS zlib)
+set(ZLIB_INCLUDE_DIR "${CMAKE_SOURCE_DIR}/zlib" CACHE PATH "")
+set(ZLIB_LIBRARY zlib CACHE STRING "")
 set(BUILD_TOOLS OFF)
 set(BUILD_REGRESS OFF)
 set(BUILD_EXAMPLES OFF)
