@@ -931,7 +931,6 @@ void ExplorerMenu::_downloadPack(const std::string &link)
 					);
 					zip_fclose(file);
 					zip_close(za);
-					zip_source_free(src);
 					zip_error_fini(&error);
 					return;
 				}
@@ -966,7 +965,6 @@ void ExplorerMenu::_downloadPack(const std::string &link)
 				MB_ICONERROR
 			);
 			zip_close(za);
-			zip_source_free(src);
 			zip_error_fini(&error);
 			return;
 		}
@@ -1003,7 +1001,6 @@ void ExplorerMenu::_downloadPack(const std::string &link)
 			);
 			zip_fclose(file);
 			zip_close(za);
-			zip_source_free(src);
 			return;
 		}
 		do {
@@ -1019,7 +1016,6 @@ void ExplorerMenu::_downloadPack(const std::string &link)
 				);
 				zip_fclose(file);
 				zip_close(za);
-				zip_source_free(src);
 				return;
 			}
 			stream.write(buffer, bytes);
@@ -1029,7 +1025,6 @@ void ExplorerMenu::_downloadPack(const std::string &link)
 	rename((folder + ".bck/score.dat").c_str(), (folder + "/score.dat").c_str());
 	std::filesystem::remove_all(folder + ".bck");
 	zip_close(za);
-	zip_source_free(src);
 
 	this->_downloadMutex.lock();
 	this->_loadingStep++;
