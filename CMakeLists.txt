@@ -737,8 +737,8 @@ target_link_libraries(TrialMode
         "${CMAKE_SOURCE_DIR}/lib/d3d9.lib"
         "${CMAKE_SOURCE_DIR}/lib/d3dx9.lib"
 )
-install(DIRECTORY "modules/TrialMode/packs" DESTINATION "SWRSToys/modules/TrialMode")
-install(DIRECTORY "modules/TrialMode/packs" DESTINATION "SokuEngine/modules/TrialMode")
+install(DIRECTORY DESTINATION "SWRSToys/modules/TrialMode/packs")
+install(DIRECTORY DESTINATION "SokuEngine/modules/TrialMode/packs")
 
 module(UPnPNat)
 target_sources(UPnPNat PRIVATE modules/UPnPNat/UPnPNat.cpp)
