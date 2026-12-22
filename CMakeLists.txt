@@ -12,6 +12,7 @@ set(CMAKE_INSTALL_PREFIX "${CMAKE_CURRENT_BINARY_DIR}/install")
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 add_definitions(-DWINVER=0x0501 -D_WIN32_WINNT=0x0501)
+add_compile_options($<$<COMPILE_LANGUAGE:CXX>:/Zc:threadSafeInit->)
 if ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "Clang" AND "${CMAKE_CXX_SIMULATE_ID}" STREQUAL "MSVC")
     if (CMAKE_CXX_COMPILER_VERSION VERSION_LESS 17)
         message(FATAL_ERROR "clang-cl 17 or later is required")
@@ -723,6 +724,7 @@ target_sources(TrialMode PRIVATE
         modules/TrialMode/ExplorerMenu.cpp
         modules/TrialMode/Socket.cpp)
 target_compile_options(TrialMode PRIVATE /bigobj)
+target_compile_definitions(TrialMode PRIVATE SOL_NO_THREAD_LOCAL=1)
 target_link_libraries(TrialMode
         SokuLib
         shlwapi
