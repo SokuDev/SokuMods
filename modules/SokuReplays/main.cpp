@@ -1,10 +1,34 @@
+#include <winsock2.h>
 #include <windows.h>
+#include <SokuLib.hpp>
 #include <curl/curl.h>
 #include <inttypes.h>
 #include <process.h>
 #include <psapi.h>
 #include <random>
 #include <shlwapi.h>
+
+constexpr char PACKET_OLLEH = 0x03;
+constexpr char PACKET_REDIRECT = 0x08;
+constexpr unsigned char PACKET_SOKUREPLAYS = 0xCC;
+constexpr unsigned char PACKET_SOKUREPLAYS_VERSION = 0x01;
+
+constexpr DWORD ADDR_SEND_OLLEH_TO_HELLO_CALL = 0x41DC1F;
+constexpr DWORD ADDR_SEND_OLLEH_TO_PUNCH_CALL = 0x41DCD6;
+constexpr DWORD ADDR_SEND_REDIRECT_CALL = 0x415AD8;
+
+#pragma pack(push, 1)
+struct sokureplays_packet {
+	unsigned char type;
+	unsigned char version;
+	unsigned long long uid;
+	unsigned long long discord_id;
+};
+#pragma pack(pop)
+static_assert(sizeof(sokureplays_packet) == 18, "Wrong sokureplays packet size");
+
+unsigned long long uid = 0;
+unsigned long long (*volatile get_discord_id)() = NULL;
 
 char *to_utf8(const wchar_t *str) {
 	int length = WideCharToMultiByte(CP_UTF8, 0, str, -1, 0, 0, NULL, NULL);
@@ -20,9 +44,21 @@ char *to_utf8(const wchar_t *str) {
 	return str_utf8;
 }
 
-void loop_thread(void *unused) {
+unsigned long long discord_id() {
+	return get_discord_id ? get_discord_id() : 0;
+}
+
+int __stdcall my_sendto(SOCKET s, const char *buf, int len, int flags, const sockaddr *to, int tolen) {
+	int r = sendto(s, buf, len, flags, to, tolen);
+	if (r != SOCKET_ERROR && uid && len > 0 && (buf[0] == PACKET_OLLEH || buf[0] == PACKET_REDIRECT)) {
+		sokureplays_packet packet = {PACKET_SOKUREPLAYS, PACKET_SOKUREPLAYS_VERSION, uid, discord_id()};
+		sendto(s, (const char *)&packet, sizeof(packet), flags, to, tolen);
+	}
+	return r;
+}
+
+void load_uid() {
 	HKEY key;
-	unsigned long long uid;
 	if (!RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Touhou\\Soku", 0, NULL, 0, KEY_READ | KEY_WRITE | KEY_WOW64_64KEY, NULL, &key, NULL)) {
 		DWORD size = sizeof(uid);
 		if (RegQueryValueExW(key, L"SokuReplaysID", NULL, NULL, (byte *)&uid, &size)) {
@@ -34,11 +70,11 @@ void loop_thread(void *unused) {
 		}
 		RegCloseKey(key);
 	}
+}
 
+void loop_thread(void *unused) {
 	// give time for discordintegration to initialize itself
 	Sleep(4000);
-
-	unsigned long long discord_id = 0;
 
 	HMODULE modules[1024];
 	DWORD needed;
@@ -46,9 +82,8 @@ void loop_thread(void *unused) {
 		for (int i = 0; i < (needed / sizeof(HMODULE)); i++) {
 			wchar_t module_name[MAX_PATH];
 			if (GetModuleFileNameExW(GetCurrentProcess(), modules[i], module_name, MAX_PATH) && StrStrIW(module_name, L"DiscordIntegration")) {
-				unsigned long long (*get_discord_id)() = (unsigned long long (*)())GetProcAddress(modules[i], "DiscordId");
+				get_discord_id = (unsigned long long (*)())GetProcAddress(modules[i], "DiscordId");
 				if (get_discord_id) {
-					discord_id = get_discord_id();
 					break;
 				}
 			}
@@ -60,7 +95,7 @@ void loop_thread(void *unused) {
 
 	wchar_t buf[1024];
 	const wchar_t *url_template = L"https://sokureplaysback.delthas.fr/mod/ip?uid=%" PRIu64 "&discord_id=%" PRIu64;
-	_snwprintf(buf, sizeof(buf), url_template, uid, discord_id);
+	_snwprintf(buf, sizeof(buf), url_template, uid, discord_id());
 	char *url_utf8;
 	url_utf8 = to_utf8(buf);
 
@@ -78,10 +113,20 @@ void loop_thread(void *unused) {
 }
 
 extern "C" __declspec(dllexport) bool CheckVersion(const BYTE hash[16]) {
-	return true;
+	return memcmp(hash, SokuLib::targetHash, sizeof(SokuLib::targetHash)) == 0;
 }
 
 extern "C" __declspec(dllexport) bool Initialize(HMODULE self, HMODULE injector) {
+	load_uid();
+
+	DWORD old;
+	VirtualProtect((PVOID)TEXT_SECTION_OFFSET, TEXT_SECTION_SIZE, PAGE_EXECUTE_WRITECOPY, &old);
+	SokuLib::TamperNearCall(ADDR_SEND_OLLEH_TO_HELLO_CALL, my_sendto);
+	SokuLib::TamperNearCall(ADDR_SEND_OLLEH_TO_PUNCH_CALL, my_sendto);
+	SokuLib::TamperNearCall(ADDR_SEND_REDIRECT_CALL, my_sendto);
+	VirtualProtect((PVOID)TEXT_SECTION_OFFSET, TEXT_SECTION_SIZE, old, &old);
+	FlushInstructionCache(GetCurrentProcess(), NULL, 0);
+
 	_beginthread(loop_thread, 0, NULL);
 	return true;
 }
