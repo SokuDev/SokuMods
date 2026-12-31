@@ -1,0 +1,12 @@
+{
+  "name": "SokuReplays",
+  "author": "delthas",
+  "description": "Helps SokuReplays track your games, even across IP changes.",
+  "version": "0.1.0",
+  "main": "SokuReplays.dll",
+  "fileName": "SokuReplays.dll",
+  "configFiles": [],
+  "updateWorkingDir": ".",
+  "fromLocalArchive": true,
+  "compressed": true
+}

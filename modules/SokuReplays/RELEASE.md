@@ -1,0 +1,1 @@
+- Improved detecting each player's games (will reduce profile merging)
