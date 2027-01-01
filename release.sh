@@ -1,7 +1,20 @@
 #!/usr/bin/env bash
-# Usage: release.sh [install directory]
+# Usage: release.sh [--publish] [install directory]
 # Publishes the installed mods whose mod.json version is not released yet, after a build and install.
+# Without --publish, only shows what would be published.
 set -euo pipefail
+
+publish=
+if [ "${1:-}" = --publish ]; then
+	publish=1
+	shift
+fi
+case "${1:-}" in
+-*)
+	echo "usage: release.sh [--publish] [install directory]" >&2
+	exit 2
+	;;
+esac
 
 cd "$(dirname "$0")"
 modules="$(realpath "${1:-install}")/SWRSToys/modules"
@@ -13,15 +26,20 @@ die() {
 	exit 1
 }
 
+refuse() {
+	[ -z "$publish" ] || die "$*"
+	echo "warning: --publish would refuse to run: $*" >&2
+}
+
 if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
-	die "the full git history is needed to check the release notes"
+	refuse "the full git history is needed to check the release notes"
 fi
 if ! git diff --quiet --ignore-submodules=untracked HEAD; then
-	die "there are uncommitted changes"
+	refuse "there are uncommitted changes"
 fi
 commit="$(git rev-parse HEAD)"
 if [ "$commit" != "$(git ls-remote origin refs/heads/master | cut -f1)" ]; then
-	die "the current commit is not origin's master"
+	refuse "the current commit is not origin's master"
 fi
 
 tmp="$(mktemp -d)"
@@ -85,6 +103,14 @@ release() {
 	echo "[Source]($source_url/tree/$commit/modules/$mod)" >>"$tmp/notes.md"
 	zip="$tmp/${mod}_$version.zip"
 	(cd "$modules" && cmake -E tar cf "$zip" --format=zip "$mod")
+	if [ -z "$publish" ]; then
+		echo "$mod: would release $version to $repo"
+		echo "  files:"
+		cmake -E tar tf "$zip" | sed 's/^/    /'
+		echo "  notes:"
+		sed 's/^/    /' "$tmp/notes.md"
+		return
+	fi
 	echo "$mod: releasing $version"
 	gh release create "v$version" "$zip" -R "$repo" --title "v$version" --notes-file "$tmp/notes.md"
 }
@@ -99,4 +125,5 @@ for json in modules/*/mod.json; do
 	set -e
 	[ "$status" -eq 0 ] || failed="$failed $mod"
 done
-[ -z "$failed" ] || die "not released:$failed"
+[ -n "$publish" ] || echo "dry run, nothing was published (use --publish to publish)"
+[ -z "$failed" ] || die "failed:$failed"
