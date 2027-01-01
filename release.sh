@@ -19,7 +19,6 @@ esac
 cd "$(dirname "$0")"
 modules="$(realpath "${1:-install}")/SWRSToys/modules"
 org="${RELEASE_ORG:-soku-launcher-modpacks}"
-source_url=https://github.com/SokuDev/SokuMods
 
 die() {
 	echo "error: $*" >&2
@@ -37,8 +36,7 @@ fi
 if ! git diff --quiet --ignore-submodules=untracked HEAD; then
 	refuse "there are uncommitted changes"
 fi
-commit="$(git rev-parse HEAD)"
-if [ "$commit" != "$(git ls-remote origin refs/heads/master | cut -f1)" ]; then
+if [ "$(git rev-parse HEAD)" != "$(git ls-remote origin refs/heads/master | cut -f1)" ]; then
 	refuse "the current commit is not origin's master"
 fi
 
@@ -76,11 +74,10 @@ notes() {
 		return
 	fi
 	cat "modules/$mod/RELEASE.md"
-	echo
 }
 
 release() {
-	local mod="$1" repo="$org/$1" version tags problem zip
+	local mod="$1" repo="$org/$1" version tags problem notes zip
 	version="$(jq -r .version "modules/$mod/mod.json")"
 	if ! tags="$(gh api --paginate "repos/$repo/releases" -q '.[] | select(.draft | not) | .tag_name' 2>"$tmp/error")"; then
 		if grep -q 'HTTP 404' "$tmp/error"; then
@@ -99,8 +96,7 @@ release() {
 		echo "$mod: error: $problem" >&2
 		return 1
 	fi
-	notes "$mod" >"$tmp/notes.md"
-	echo "[Source]($source_url/tree/$commit/modules/$mod)" >>"$tmp/notes.md"
+	notes="$(notes "$mod")"
 	zip="$tmp/${mod}_$version.zip"
 	(cd "$modules" && cmake -E tar cf "$zip" --format=zip "$mod")
 	if [ -z "$publish" ]; then
@@ -108,11 +104,11 @@ release() {
 		echo "  files:"
 		cmake -E tar tf "$zip" | sed 's/^/    /'
 		echo "  notes:"
-		sed 's/^/    /' "$tmp/notes.md"
+		sed 's/^/    /' <<<"$notes"
 		return
 	fi
 	echo "$mod: releasing $version"
-	gh release create "v$version" "$zip" -R "$repo" --title "v$version" --notes-file "$tmp/notes.md"
+	gh release create "v$version" "$zip" -R "$repo" --title "v$version" --notes "$notes"
 }
 
 failed=
